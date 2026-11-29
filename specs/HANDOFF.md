@@ -224,9 +224,8 @@ Spikes: S1, S2, S3 and S4 done (S3 and S4 on 2026-11-18, results in [06](06-test
    checkbox (unticked: `-keepz.gcode`, the Z zero kept); suggested names end `.gcode`; a file
    with an N word on each line now has operations (CNC-Tools 09 D75, from
    [outgoing/cnc-tools-line-numbers.md](outgoing/cnc-tools-line-numbers.md)). 296 of 296 on
-   the PC and in the simulator; the segment host test 122 files, 0 failures. Not yet on the
-   device: run the suite from Settings > Tools with the release's data copied to
-   `/gcode-tests/` (`python tools/gcode_core.py data 0.7.0-build.116 <folder>`). Nothing
+   the PC, in the simulator and on the device (Jeffrey, 2026-11-28, 7:30); the segment host
+   test 122 files, 0 failures. Nothing
    here uses the surfacing API yet; spec 10's form (written for 0.4.0's seven fields, `.nc`
    names) needs the new fields and the checkbox before M8 is built.
    **New jobs (M8, spec 10, D78)**, designed 2026-11-21: generators, starting with New
