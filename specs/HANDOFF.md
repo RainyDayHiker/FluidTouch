@@ -107,9 +107,12 @@ Older open questions (Q2 to Q20, OneDrive inbox and Move) are in
 
 ## 1. Where things stand
 
-**M1 to M5 are done and checked on the device** (M5 on 2026-11-27). Next: M10 (the battery
-gauge) once Jeffrey has fitted it and run its hardware check; M6 (transforms) and M9 (inbox,
-starting with spike S5) as in 08, when Jeffrey picks the next. The rest of this section and
+**M1 to M5 are done and checked on the device** (M5 on 2026-11-27). **M6 (transforms) is
+started** (2026-11-28, branch `lrt/m6-transforms`): spec [13](13-transforms.md) drafted with
+D108 (net-result names, warnings once per job, Undo to the original, 8 steps, no Redo, the
+summary on the warnings line) and D109 (the strip right of a 640 x 204 preview); the code
+isn't written yet. Then M7, M8; M10 (the battery gauge) once Jeffrey has fitted it and run
+its hardware check; M9 (inbox, starting with spike S5). The rest of this section and
 §2 are the history up to M5, kept for reference.
 
 Git: `main` (equal to `upstream/main`) and `lrt/main`, locally and on the fork, in sync.

@@ -21,6 +21,7 @@ questions; the list is in [07-decisions.md](07-decisions.md#open-questions).
 | 10 | [New jobs (generators)](10-new-jobs.md) | Draft, 2026-11-21; M8 |
 | 11 | [Preview and progress](11-preview.md) | Draft, 2026-11-21; M5 |
 | 12 | [Battery gauge](12-battery.md) | Draft, 2026-11-25; M10; waits for the hardware check |
+| 13 | [Transforms](13-transforms.md) | Draft, 2026-11-28; M6 |
 |    | [Handoff](HANDOFF.md) | Current state and next steps; read first |
 
 Related specs live in the CNC-Tools repo (`gcode-editor/specs/`). Its specs 04 (G-code
