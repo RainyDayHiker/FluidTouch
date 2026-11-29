@@ -4,14 +4,17 @@ A **generator** makes a complete job from a few values, with no file to start fr
 is the G-code Editor's New Surfacing Job (CNC-Tools spec 14; its port, CNC-Tools 15 §20). This
 spec is how the display offers generators, so that more can be added later with little work:
 one form, one flow and one service for all of them, and per generator only what its library
-release provides. Milestone M8 ([08](08-milestones.md)); decision D78.
+release provides. Milestone M8 ([08](08-milestones.md)); decisions D78, D107. Written for
+library 0.7.0 (CNC-Tools 15 §20, with §22's probe location and §23's keeping Z zero).
 
 ## 1. What a generator is on the display
 
 | Part | Where it comes from |
 |------|---------------------|
 | Title ("New Surfacing Job"), a one-line description, the set-up line (where to zero), the bit line (what to fit), the advanced group's title | The library, as finished text (`surfacingForm()`, CNC-Tools 15 §20.4, revision 16), and the tool's data (`surfacingBit()`) |
-| Fields: label, unit as shown, main or advanced group, limits, default text | The library (`surfacingField()`, CNC-Tools 15 §20.4) |
+| Fields: label, unit as shown, main or advanced group, limits, default text | The library (`surfacingField()`, CNC-Tools 15 §20.4): for surfacing, nine |
+| Switches (an on/off choice, not a number): label, default, the set-up text for each state | The library: Surfacing's one, "Probe the surface for Z zero" (`probeLabel`, `SurfacingParams::probe`, on), with `probeSetup` or `keepZSetup` after the set-up line (CNC-Tools 15 §23, its D74) |
+| Which fields a switch turns off | The adapter (§7), from the library's spec: off, Surfacing's switch turns off Probe X and Probe Y, which then have no message (15 §23) |
 | A field's text to its value; each field's message | The library (`fieldValue()`, the rule for every generator's number fields, CNC-Tools D70; `surfacingErrors()`) |
 | The summary line and the file name, as the values are typed | The library (`planSurfacing()`) |
 | The file | The library (`writeSurfacingJob()`), into the display's working folder |
@@ -36,7 +39,8 @@ descriptor, `gcode/generators.h`, with the second generator. From that release t
 are replaced by one generic adapter over the descriptor, and a release that adds a generator
 needs no code here at all.
 
-Fields are numbers today. A choice field (a bit from a list, a direction) comes as field data
+Fields are numbers today, and a generator may have switches (§1), drawn as checkboxes. A
+choice field (a bit from a list, a direction) comes as field data
 from the library when a generator first needs one (15 §12.6: its options with ids and labels,
 its default, its message); the form then draws a list where it draws a number field. It is not
 built now.
@@ -51,8 +55,8 @@ and Display SD:
 | [Controller SD] [Display SD] [New job]                                [Close]  |
 |--------------------------------------------------------------------------------|
 | Surfacing                                                                      |
-| Probes the surface, then skims the area in one pass with an inward clockwise   |
-| spiral, so the cut is conventional.                                            |
+| Skims the area in one pass with an inward clockwise spiral, so the cut is      |
+| conventional.                                                                  |
 | ...                                              (one row per generator)       |
 +--------------------------------------------------------------------------------+
 ```
@@ -71,28 +75,47 @@ Opens over the screen's content (800 x 360); the status bar stays visible.
 ```
 +--------------------------------------------------------------------------------+
 | New Surfacing Job                                                      [Close] |
-| Bit: 1/2in 14° dovetail (Freud 22-104), 12.7 mm at the tip                      |
+| Bit: 1/2in 14° dovetail (Freud 22-104), 12.7 mm at the tip                     |
 | Zero X/Y at the area's lower-left corner; the bit hangs 6.35 mm past every edge.|
+| Probe on a high spot, measured from that corner.                               |
 |--------------------------------------------------------------------------------|
-| Width (X) [ 300      ] mm    Height (Y) [ 200      ] mm   Depth [ 0.1    ] mm   |
-|                              Between 1 and 3000 mm                              |
-| Stepover and feeds                                                             |
-| Stepover [ 40 ] % of bit  Feed [ 1200 ] mm/min  Plunge [ 300 ] mm/min           |
-| Spindle  [ 18000 ] rpm                                                         |
+| Width (X) [ 300      ] mm    Height (Y) [ 200      ] mm   Depth [ 0.1    ] mm  |
+|                                                                                |
+| [x] Probe the surface for Z zero   Probe X [ 10    ] mm   Probe Y [ 250   ] mm |
+|                                                        Between 0 and the height|
+| > Stepover and feeds                                                           |
 |--------------------------------------------------------------------------------|
-| 300 × 200 mm at 0.1 mm · 21 laps, 12.5 m of cutting, about 10 min              |
+| Fix the values marked in red.                                                  |
 |                                                   [Defaults]    [ Create > ]   |
 +--------------------------------------------------------------------------------+
 ```
 
+The fold opened, scrolled to its end (the title and the lines above the first rule scroll
+with it; the summary and the buttons stay):
+
+```
+|--------------------------------------------------------------------------------|
+| [x] Probe the surface for Z zero   Probe X [ 10    ] mm   Probe Y [ 10    ] mm |
+|                                                                                |
+| v Stepover and feeds                                                           |
+| Stepover [ 40 ] % of bit  Feed [ 1200 ] mm/min  Plunge [ 300 ] mm/min          |
+|                                                                                |
+| Spindle  [ 18000 ] rpm                                                         |
+|--------------------------------------------------------------------------------|
+| 300 × 200 mm at 0.1 mm · 21 laps, 12.5 m of cutting, about 10 min              |
+|                                                   [Defaults]    [ Create > ]   |
+```
+
 | Element | Behaviour |
 |---------|-----------|
-| Title, bit line, set-up line | From the library (`surfacingForm()`). The bit line names what to fit before the job's first prompt |
-| Fields | In the library's order: the main group, then the advanced group under its title ("Stepover and feeds"). Not folded: the screen has room for both. Each shows its text as typed, its label before and its unit after |
+| Title, bit line, set-up line | From the library (`surfacingForm()`). The bit line names what to fit before the job's first prompt. The set-up text is `setup`, then `probeSetup` with the probe switch on or `keepZSetup` with it off (up to three lines) |
+| Switch | A checkbox with its label, before the fields it turns off (Surfacing's before Probe X, 15 §23). It opens at its default every time (§6). Off, its fields are greyed out: still shown with their texts, not editable, no message. Changing it re-checks the fields and the summary |
+| Fields | In the library's order, each with its text as typed, its label before and its unit after: the main group (Width, Height, Depth; then the switch, Probe X, Probe Y), then the advanced group in a **fold** titled from the library ("Stepover and feeds"), **closed** when the form opens, as in the editor (D107). Opening it makes the form's middle scroll; the summary and the buttons stay at the bottom |
+| A closed fold with a message | Its title in red with the count: "Stepover and feeds · 1 value marked in red". A tap opens it |
 | Editing a field | A tap opens the **text keypad** (§4.1) with the field's text |
-| Message | Under its field in red, from the library (`Enter a number`, `Between 1 and 3000 mm`), checked whenever a field changes |
+| Message | Under its field in red, from the library (`Enter a number`, `Between 1 and 3000 mm`, `Between 0 and the width`). Every field is checked again whenever any field or the switch changes: a probe field's message depends on the width (height) (15 §22) |
 | Summary | The library's summary for the current values, recomputed when a field changes; "Fix the values marked in red." while any field has a message |
-| Defaults | Puts every field back to its default text. No confirm: the kept values (§6) change only on Create |
+| Defaults | Puts every field back to its default text and every switch to its default (the probe on). No confirm: the kept values (§6) change only on Create |
 | Create | Greyed out while any field has a message. Runs §5 |
 | Close | Back to the picker; the typed values are kept for the session but not saved |
 
@@ -109,11 +132,11 @@ returns the text unchanged on OK and refuses nothing. Its text is at most 32 cha
 
 1. The values are kept (§6).
 2. The working folder `/lrt/work/` is cleared, as for any new job (02 §5), and the job is
-   written there under the library's name (`surface-300x200-0.1mm.nc`) by the library, on the
-   worker task (02 §7). It takes 0.28 s for the largest surfacing job on the device (06; 3000 x
+   written there under the library's name (`surface-300x200-0.1mm.gcode`, or
+   `surface-300x200-0.1mm-keepz.gcode` with the probe off) by the library, on the worker task (02 §7). It takes 0.28 s for the largest surfacing job on the device (06; 3000 x
    3000 mm at 10%, 105 KB). A write that fails deletes the partial file and shows the reason on the form.
 3. The file becomes the chosen job, as one chosen from the display SD: Job's file line shows
-   `surface-300x200-0.1mm.nc  7 KB  New job · Surfacing`, and the analysis with the outline
+   `surface-300x200-0.1mm.gcode  7 KB  New job · Surfacing`, and the analysis with the outline
    runs (D75, D77), so the preview, the info line, the transforms and the Outline Check work on
    it as on any job.
 4. **Use this job** uploads it to `/sd/fluidtouch/uploads/` (D53), with the overwrite confirm
@@ -122,6 +145,8 @@ returns the text unchanged on OK and refuses nothing. Its text is at most 32 cha
 
 The job's own prompts then guide the cut: for surfacing, insert the bit and attach the probe,
 the probe, remove the probe and start the router (CNC-Tools 14 §4), each a Prompt on Run (D52).
+With the probe off there is one prompt, "Z zero kept for T1 ... - start router", after the
+job sets X/Y zero and rises to Z15 above the Z zero already set.
 
 The generated file is not kept anywhere else on the display SD: the working folder is cleared
 when another job is chosen, and the same job is made again from the kept values, or chosen
@@ -139,6 +164,11 @@ from the controller's uploads folder (D78).
   text; a line for a field the generator no longer has is ignored. So a library release that
   adds or removes a field needs nothing here.
 - The form opens with the kept texts, or the defaults when there are none.
+- **Switches are not kept**: the form opens with each at its default, the probe on, whatever
+  the last job did, so a new piece is never cut at an old Z zero by mistake (CNC-Tools D74,
+  15 §23; the editor does the same). Probe X and Probe Y are kept as typed, also when the job
+  was made with the probe off (they weren't checked then, so a text kept that way may open
+  with its message).
 
 ## 7. Services
 
@@ -149,11 +179,13 @@ interface the form and JobService use. Per generator, an adapter gives:
 |------|------|
 | `id()`, `title()`, `description()`, `setup()`, `toolLine()`, `advancedTitle()` | The texts of §3 and §4 |
 | `fieldCount()`, `field(i)` | Label, unit as shown, group, limits text, default text |
-| `messages(texts, out)` | Each field's message for the texts as typed (through the library's field-value and error calls) |
-| `plan(texts, summary, name)` | The summary and file name, or false while a field has a message |
-| `write(texts, path)` | The job into a file through the SD writer, with a 4 KB arena of its own (CNC-Tools 15 §20.4: the selected job's analysis holds the main one) |
+| `switchCount()`, `switchInfo(i)` | Label, default, the fields it turns off (none for a generator without switches) |
+| `setupLine(switches)` | The set-up text for the switches' states (Surfacing: `setup` and `probeSetup` or `keepZSetup`) |
+| `messages(texts, switches, out)` | Each field's message for the texts as typed and the switches (through the library's field-value and error calls) |
+| `plan(texts, switches, summary, name)` | The summary and file name, or false while a field has a message |
+| `write(texts, switches, path)` | The job into a file through the SD writer, with a 4 KB arena of its own (CNC-Tools 15 §20.4: the selected job's analysis holds the main one) |
 
-**JobService** gains `generate(generator, texts)`: the steps of §5 on the worker task, then the
+**JobService** gains `generate(generator, texts, switches)`: the steps of §5 on the worker task, then the
 usual `Analysing -> Ready` (02 §4). Its source is "New job · <title>".
 
 ## 8. Memory and time
@@ -167,8 +199,12 @@ surfacing, 45 ms on the device for the largest job), recomputed only when a fiel
 - **Library:** the release's device suite `surfacing` group passes on the display (06), which
   checks every field text, message, file name, summary and file against the editor's.
 - **Simulator:** the form from the library's data; every message case typed on the text keypad
-  (`.`, `-`, empty, out of range); Defaults; Create to the preview with the analysis and the
-  outline; the kept values after a restart; no card; greyed out during a job (fake FluidNC);
-  upload and the start panel.
+  (`.`, `-`, empty, out of range, a probe past the width, then the width changed so it fits);
+  the switch off: Probe X and Probe Y greyed with no message, the keep-Z set-up text and a
+  `-keepz.gcode` name, and the form opening with it on again; the fold closed at first, its
+  title red with a bad advanced value kept, opened and scrolled; Defaults; Create to the
+  preview with the analysis and the outline; the kept values after a restart; no card; greyed
+  out during a job (fake FluidNC); upload and the start panel.
 - **On the device:** a surfacing job made on the display is **byte-identical** to the editor's
-  for the same field texts; it is cut on the machine through its probe and prompts.
+  for the same field texts and switch, both with the probe and keeping Z; one of each is cut
+  on the machine through its prompts (the keep-Z one after the probed one, at its height).
