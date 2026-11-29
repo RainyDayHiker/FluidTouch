@@ -2,6 +2,7 @@
 #include "services/machine_service.h"
 #include "services/macro_service.h"
 #include "services/preview_service.h"
+#include "services/transform_service.h"
 #include <Arduino.h>
 #include <string.h>
 
@@ -41,6 +42,10 @@ void copy(char *out, size_t outLen, const char *text) {
     out[outLen - 1] = '\0';
 }
 
+// What Use this job uploads, and under which name
+char uploadPath[FileService::PATH_LEN] = "";
+char uploadAs[FileService::NAME_LEN] = "";
+
 const char *baseName(const char *path) {
     const char *slash = strrchr(path, '/');
     return slash ? slash + 1 : path;
@@ -57,6 +62,7 @@ void JobService::choose(FileService::Card card, const char *folder, const FileSe
     copy(chosen.name, sizeof(chosen.name), entry.name);
     chosen.size = entry.size;
     if (prepState == PREP_FAILED) prepState = PREP_IDLE;
+    TransformService::clear();
     PreviewService::load(card, chosen.path, chosen.name, chosen.size);
 }
 
@@ -68,6 +74,7 @@ void JobService::chooseRunning(int32_t size, bool download) {
     chosen.size = size;
     if (prepState == PREP_FAILED) prepState = PREP_IDLE;
     learnRunSize(job.path, size);
+    TransformService::clear();
     PreviewService::loadForRun(chosen.path, chosen.name, size, download);
 }
 
@@ -78,6 +85,7 @@ void JobService::learnRunSize(const char *path, int32_t size) {
 void JobService::forget(FileService::Card card, const char *path) {
     if (chosen.set && chosen.card == card && strcmp(chosen.path, path) == 0) {
         chosen.set = false;
+        TransformService::clear();
         PreviewService::clear();
     }
 }
@@ -92,19 +100,31 @@ void JobService::use() {
         copy(prepErrorText, sizeof(prepErrorText), "Not while a job runs.");
         return;
     }
-    if (chosen.card == FileService::CARD_CONTROLLER) {
+    if (TransformService::state() != TransformService::IDLE) {
+        prepState = PREP_FAILED;
+        copy(prepErrorText, sizeof(prepErrorText), "Wait for the transform to finish.");
+        return;
+    }
+    if (TransformService::steps()) {
+        // The current step, under the net result's name (specs/13-transforms.md §5)
+        copy(uploadPath, sizeof(uploadPath), TransformService::currentPath());
+        TransformService::netName(uploadAs, sizeof(uploadAs));
+    } else if (chosen.card == FileService::CARD_CONTROLLER) {
         setReady(chosen.path, chosen.name, chosen.size);
         prepState = PREP_READY;
         return;
+    } else {
+        copy(uploadPath, sizeof(uploadPath), chosen.path);
+        copy(uploadAs, sizeof(uploadAs), chosen.name);
     }
-    FileService::upload(chosen.path, false);
+    FileService::upload(uploadPath, false, uploadAs);
     prepState = PREP_UPLOADING;
 }
 
 void JobService::replace(bool yes) {
     if (prepState != PREP_CONFIRM_REPLACE) return;
     if (yes) {
-        FileService::upload(chosen.path, true);
+        FileService::upload(uploadPath, true, uploadAs);
         prepState = PREP_UPLOADING;
     } else {
         FileService::cancelUpload();
@@ -237,7 +257,7 @@ void JobService::poll() {
                 prepState = PREP_CONFIRM_REPLACE;
                 break;
             case FileService::UPLOAD_DONE:
-                setReady(FileService::uploadedPath(), chosen.name, (int32_t)FileService::uploadTotal());
+                setReady(FileService::uploadedPath(), FileService::uploadedName(), (int32_t)FileService::uploadTotal());
                 FileService::clearUpload();
                 prepState = PREP_READY;
                 break;

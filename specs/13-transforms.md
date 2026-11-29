@@ -32,7 +32,7 @@ height, which suits the LowRider's tall jobs.
 |---------|-----------|
 | Rot L / Rot R | Rotate 90° CCW / CW (`TransformKind::RotateCCW`, `RotateCW`), §2 |
 | Flip H / Flip V | Mirror X / Y (`FlipH`, `FlipV`), "Flip only" after the W-FLIP confirm (§3, D70) |
-| Undo | Back one step (§4). Greyed out with no step |
+| Undo | Back one step (§4). Greyed out with no step to go back to (none, or at the oldest kept after a 9th) |
 | Outline (M7) | Empty place until M7 |
 | File line | The chosen (original) file, as in M5. With steps, its second line names what Use this job uploads: "Rotated: uploads as `name.r90.gcode`" (§4) |
 | Info line | The current step's analysis, as for any job (11 §5) |
@@ -106,15 +106,16 @@ text, unchanged (`Issue::reason`).
 
 ### 3.2 Warnings
 
-The same list, titled "Rotate 90° CW: please confirm", warnings only, with **Cancel** (the
-default) and **Continue**. Continue records the report's warning rules (`Issue::ruleId`,
+The same list, titled "Rotate 90° CW: please confirm", under "The result is right only if
+these assumptions hold:", warnings only, with **Cancel** (the default) and **Continue**. Continue records the report's warning rules (`Issue::ruleId`,
 such as `W2`) for this job: a later transform whose warnings are all recorded doesn't ask.
 A new rule, or a report past its 200-issue cap, asks again. The record is cleared when
 another file is chosen (CNC-Tools 05 §4, its D46; kept through Undo).
 
 ### 3.3 Flip
 
-W-FLIP's reason (climb and conventional cuts swap) with **Cancel** and **Flip only**; other
+Titled "Flip horizontally: please confirm", under "Flipping changes how the bit meets the
+material:", W-FLIP's reason (climb and conventional cuts swap) with **Cancel** and **Flip only**; other
 warnings in the same report are listed under it and confirmed with it. "Flip and reverse cuts",
 the editor's recommended choice, is offered once CNC-Tools ports it (its C4, D70). Asked on
 every flip, as in the editor.
@@ -146,9 +147,12 @@ every flip, as in the editor.
 
   The suffix goes before the extension: `Spoilboard_DogHoles.r90.gcode`, `part.fh.nc`.
 - **A step that brings the net back to none** returns to the original itself, as if every
-  step were undone (its file is deleted, the steps are cleared, and the original is analysed
-  again): two rotations that cancel give the same toolpath but not the same bytes, since
-  coordinates are rounded on the way.
+  step were undone (no transform runs, the steps are cleared, the original is analysed again,
+  and the warnings line says "Back to the original file."): two rotations that cancel give the
+  same toolpath but not the same bytes, since coordinates are rounded on the way.
+- Undone and dropped steps' files are not deleted at once: a slot is written over when it is
+  used again, and the folder is cleared with the working folder. Nothing deletes files from
+  the main loop while the worker task may be reading the card.
 - The steps are the chosen job's: choosing another file drops them.
 
 ## 5. Use this job
@@ -211,3 +215,35 @@ file with a 16 KB buffer, taken from the device suite's (and used by M8's genera
   files from the simulator's display SD folder).
 - **On the device:** the reference job rotated within the expected time (§2); a rotated job
   uploaded, run with the bit raised (Z offset) or cut, matching its preview.
+
+## 9. State (2026-11-28)
+
+Built on `lrt/m6-transforms`: `TransformService`, `SdWriter`, PreviewService's `loadStep()`,
+`loadCopy()` and the lent arena, `FileService::upload()` with a remote name, Job's strip,
+progress and report dialog. The firmware builds; **nothing is run on the device yet.**
+
+Checked in the simulator (with the fake FluidNC):
+
+- Each of Rot R, Rot L, Flip H, Flip V on `reference-CNC_EscapeWheel.gcode`, and Rot R on
+  `reference-Spoilboard_DogHoles.gcode`: the step file's SHA-256 and length equal the
+  release's `transforms.tsv` (the editor's output), byte for byte.
+- The blocked list (`classification-g92.nc`, B-G92 with its line text); the warnings confirm
+  (`classification-w2-units-assumed.nc`), asked once, then not again for that job; "No
+  changes" for a file whose lines don't change; the reference job's W5 confirm, Cancel
+  then asked again; Flip's confirm with "Flip only".
+- Rot R then Flip H named `.r90.fh` ("Rotated and flipped"); Undo twice to the original;
+  Rot R then Rot L back to the original without a transform; nine steps (RRRLRLRLR): the 9th
+  in the oldest's slot, Undo down to the oldest kept (`.r180`), then greyed out.
+- A Controller SD job: transformed from the working folder's copy, Undo back to that copy
+  with no download.
+
+Not checked yet:
+
+- Cancel during the check, the apply and the result's analysis: the simulator does them in
+  about 0.1 s. On the device (17 s for the reference job) they can be caught.
+- Use this job end to end: the step is uploaded under the net name (seen in the log), but the
+  simulator's uploads go to port 80 while this run's fake was on 8181, so the size check
+  failed there. To try with a fake on port 80, or on the device.
+- Greyed out during a job, a chained result against the editor's own output (Rot R then
+  Flip H), and every row of §4's table by its taps (the composition was checked by hand and
+  in a script: all eight results and the table's examples).

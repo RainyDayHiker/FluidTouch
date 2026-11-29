@@ -15,6 +15,7 @@
 #include <strings.h>
 
 const char *const PreviewService::WORK_FOLDER = "/lrt/work";
+const char *const PreviewService::STEPS_FOLDER = "/lrt/work/steps";
 
 namespace {
 
@@ -54,6 +55,10 @@ SegmentList list;
 void *notesMemory = nullptr;
 JobNotes notes;
 uint32_t readyGen = 0;
+// The outline's bytes at the arena's top after the last analysis (13 §7), and the arena lent
+size_t outlineHeld = 0;
+volatile bool arenaLent = false;
+char analysedPath[FileService::PATH_LEN] = "";
 uint32_t estimateRatesGen = 0;
 uint32_t estimateGen = 0;
 
@@ -100,10 +105,9 @@ void encodePath(char *out, size_t outLen, const char *path) {
 
 bool ensureFolder(const char *path) { return SD.exists(path) || SD.mkdir(path); }
 
-// The working folder, empty (02 §5)
-bool clearWorkFolder() {
-    if (!ensureFolder("/lrt") || !ensureFolder(PreviewService::WORK_FOLDER)) return false;
-    File dir = SD.open(PreviewService::WORK_FOLDER);
+// A folder's files removed (not its folders)
+bool clearFolder(const char *folder) {
+    File dir = SD.open(folder);
     if (!dir || !dir.isDirectory()) return false;
     char names[16][FileService::NAME_LEN];
     int count;
@@ -120,12 +124,19 @@ bool clearWorkFolder() {
         }
         for (int i = 0; i < count; i++) {
             char full[FileService::PATH_LEN];
-            FileService::join(full, sizeof(full), PreviewService::WORK_FOLDER, names[i]);
+            FileService::join(full, sizeof(full), folder, names[i]);
             SD.remove(full);
         }
     } while (count == 16);
     dir.close();
     return true;
+}
+
+// The working folder, empty (02 §5), with the transforms' steps (13 §4)
+bool clearWorkFolder() {
+    if (!ensureFolder("/lrt") || !ensureFolder(PreviewService::WORK_FOLDER)) return false;
+    if (SD.exists(PreviewService::STEPS_FOLDER)) clearFolder(PreviewService::STEPS_FOLDER);
+    return clearFolder(PreviewService::WORK_FOLDER);
 }
 
 // One header line, without its \r\n; false on a timeout or a closed connection
@@ -475,6 +486,8 @@ void task(void *param) {
                     sum.outline = a.outlineStatus == gcode::Status::Ok;
                     sum.arenaPeak = (uint32_t)a.arenaPeak;
                     sum.fileBytes = reader.fileSize();
+                    outlineHeld = a.outlineStatus == gcode::Status::Ok ? a.outlineHeld : 0;
+                    copy(analysedPath, sizeof(analysedPath), localPath);
                     summarise(sum, a, reader.fileSize());
                 }
                 Serial.printf("PreviewService: analyse %s: status %d, %lu lines in %lu ms, outline %d, peak %lu bytes\n",
@@ -532,6 +545,27 @@ void PreviewService::load(FileService::Card card, const char *path, const char *
     loadRequest(card, path, name, size, false, false);
 }
 
+void PreviewService::loadStep(const char *path, const char *name) {
+    loadRequest(FileService::CARD_DISPLAY, path, name, -1, false, false);
+}
+
+void PreviewService::loadCopy(const char *path, const char *name, int32_t size) {
+    loadRequest(FileService::CARD_CONTROLLER, path, name, size, false, true);
+}
+
+bool PreviewService::lendArena(gcode::Arena &out) {
+    if (current != READY || taskRunning || pendingStart || arenaLent || !arena) return false;
+    if (outlineHeld >= ARENA_SIZE) return false;
+    out.base = arena;
+    out.size = ARENA_SIZE - outlineHeld;
+    arenaLent = true;
+    return true;
+}
+
+void PreviewService::returnArena() { arenaLent = false; }
+
+const char *PreviewService::localPath() { return analysedPath; }
+
 void PreviewService::loadForRun(const char *path, const char *name, int32_t size, bool download) {
     loadRequest(FileService::CARD_CONTROLLER, path, name, size, true, !download);
 }
@@ -578,7 +612,7 @@ void PreviewService::retry() {
 bool PreviewService::busy() { return taskRunning; }
 
 bool PreviewService::releaseMemory() {
-    if (taskRunning || pendingStart) return false;
+    if (taskRunning || pendingStart || arenaLent) return false;
     if (current == READY) current = CANCELLED;
     free(arena);
     arena = nullptr;
@@ -677,8 +711,9 @@ void PreviewService::start() {
 }
 
 void PreviewService::poll() {
-    if (pendingStart && !taskRunning) start();
-    if (current == WAITING_FOR_JOB && !taskRunning && !MachineService::jobActive()) start();
+    // A transform has the arena: a load waits for it (13 §7)
+    if (pendingStart && !taskRunning && !arenaLent) start();
+    if (current == WAITING_FOR_JOB && !taskRunning && !arenaLent && !MachineService::jobActive()) start();
     // The axis rates arrived or changed after the analysis: the estimate again (a pass over the
     // list, milliseconds)
     if (current == READY && !taskRunning && MachineService::ratesGeneration() != estimateRatesGen) {

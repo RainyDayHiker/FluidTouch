@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gcode/io.h"
 #include "services/file_service.h"
 #include "services/job_notes.h"
 #include "services/segment_list.h"
@@ -68,6 +69,11 @@ public:
     // it now instead of waiting for the job to end; otherwise the working folder's copy, which
     // the caller found to be that size, is analysed without a download
     static void loadForRun(const char *path, const char *name, int32_t size, bool download);
+    // A transform's step (specs/13-transforms.md §4): this display SD file is analysed for the
+    // chosen job, under `name` (the name it is uploaded under, which Run matches)
+    static void loadStep(const char *path, const char *name);
+    // Back to a Controller SD job's own file: the working folder's copy, no download
+    static void loadCopy(const char *path, const char *name, int32_t size);
     // Nothing chosen any more
     static void clear();
     static void cancel();
@@ -99,8 +105,16 @@ public:
     // The library tests need the memory: drops the preview (CANCELLED), false while busy
     static bool releaseMemory();
 
-    // The working folder on the display SD
+    // The arena for a transform (13 §7): READY and idle, the arena below the outline's held
+    // bytes. While lent, no analysis starts (a load waits for it) and the memory stays.
+    static bool lendArena(gcode::Arena &out);
+    static void returnArena();
+    // The file the preview analysed (READY): a display SD path
+    static const char *localPath();
+
+    // The working folder on the display SD, and the transforms' steps in it
     static const char *const WORK_FOLDER;
+    static const char *const STEPS_FOLDER;
 
     // Call from the main loop
     static void poll();

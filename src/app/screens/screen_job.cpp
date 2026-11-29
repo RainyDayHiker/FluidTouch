@@ -7,6 +7,7 @@
 #include "services/job_service.h"
 #include "services/machine_service.h"
 #include "services/preview_service.h"
+#include "services/transform_service.h"
 #include "ui/ui_theme.h"
 #include <Arduino.h>
 #include <math.h>
@@ -15,11 +16,12 @@
 // The Job screen (specs/03-screens.md section 3). Content area 800 x 360:
 //
 //   y   8..72   the chosen file; tapping it opens the file picker
-//   y  80..284  the preview (specs/11-preview.md §4): the job drawn, with Fit in its corner; or
-//               the download and analysis with their bar, the upload, or why there is none
+//   y  80..284  the preview (specs/11-preview.md §4), x 8..648: the job drawn, with Fit in its
+//               corner; or the download, analysis or transform with their bar, the upload, or
+//               why there is none. Right of it, x 656..792, the transforms' strip (13 §1, D109)
 //   y 296..352  the info line and warnings (§5), Use this job
 //
-// The picker covers the whole content area while open.
+// The picker and the transform's report cover the whole content area while open.
 
 using namespace Widgets;
 
@@ -44,7 +46,19 @@ lv_obj_t *uploadBar;
 lv_obj_t *useButton;
 
 // The preview (specs/11-preview.md §2, §4, §5)
-const int AREA_X = 8, AREA_Y = 80, AREA_W = 784, AREA_H = 204;
+const int AREA_X = 8, AREA_Y = 80, AREA_W = 640, AREA_H = 204;
+// The transforms' strip (specs/13-transforms.md §1): two columns of three
+const int STRIP_X = 656, STRIP_W = 64, STRIP_H = 64, STRIP_GAP = 8, STRIP_ROW = 70;
+lv_obj_t *rotLButton, *rotRButton, *flipHButton, *flipVButton, *undoButton;
+// The report (13 §3)
+lv_obj_t *reportDialog;
+lv_obj_t *reportTitle;
+lv_obj_t *reportText;
+lv_obj_t *reportTable;
+lv_obj_t *reportClose;   // Blocked: Close
+lv_obj_t *reportCancel;  // Warnings: Cancel and Continue / Flip only
+lv_obj_t *reportGo;
+uint32_t shownReport = 0;
 lv_obj_t *previewFrame;
 PreviewCanvas previewCanvas;
 bool canvasOk = false;
@@ -256,7 +270,102 @@ void onUseClicked(lv_event_t *) {
 }
 
 void onCancelUpload(lv_event_t *) { JobService::cancelUse(); }
-void onCancelPreview(lv_event_t *) { PreviewService::cancel(); }
+void onCancelPreview(lv_event_t *) {
+    if (TransformService::state() != TransformService::IDLE) {
+        TransformService::cancel();
+    } else {
+        PreviewService::cancel();
+    }
+}
+
+// --- Transforms (specs/13-transforms.md) -----------------------------------------------------
+
+void show(lv_obj_t *o, bool visible);
+
+void onTransformClicked(lv_event_t *e) {
+    TransformService::Kind kind = (TransformService::Kind)(intptr_t)lv_event_get_user_data(e);
+    const char *why = TransformService::busyReason();
+    if (why) {
+        Frame::notice(why);
+        return;
+    }
+    TransformService::start(kind);
+}
+
+void onUndoClicked(lv_event_t *) {
+    if (!TransformService::canUndo()) {
+        const char *why = TransformService::busyReason();
+        Frame::notice(why ? why : "Nothing to undo.");
+        return;
+    }
+    TransformService::undo();
+}
+
+void onReportGo(lv_event_t *) { TransformService::proceed(); }
+void onReportClose(lv_event_t *) { TransformService::discard(); }
+
+// "Can't rotate this file" and its list, or the confirm (13 §3)
+void fillReport() {
+    TransformService::State st = TransformService::state();
+    bool blocked = st == TransformService::BLOCKED;
+    TransformService::Kind k = TransformService::kind();
+    bool flip = k == TransformService::FLIP_H || k == TransformService::FLIP_V;
+    char text[200];
+    if (blocked) {
+        setText(reportTitle, flip ? "Can't flip this file" : "Can't rotate this file");
+        snprintf(text, sizeof(text), "%s was not applied. The file contains G-code that can't be %s safely:",
+                 TransformService::title(k), flip ? "flipped" : "rotated");
+    } else {
+        snprintf(text, sizeof(text), "%s: please confirm", TransformService::title(k));
+        setText(reportTitle, text);
+        snprintf(text, sizeof(text), "%s", TransformService::hasChoice()
+                                             ? "Flipping changes how the bit meets the material:"
+                                             : "The result is right only if these assumptions hold:");
+    }
+    setText(reportText, text);
+
+    int n = TransformService::itemCount();
+    uint32_t more = TransformService::omitted();
+    lv_table_set_row_count(reportTable, (uint32_t)(n + 1 + (more ? 1 : 0)));
+    lv_table_set_cell_value(reportTable, 0, 0, "Line");
+    lv_table_set_cell_value(reportTable, 0, 1, "Code");
+    lv_table_set_cell_value(reportTable, 0, 2, "Reason");
+    for (int i = 0; i < n; i++) {
+        const TransformService::Item &it = TransformService::item(i);
+        char line[16];
+        snprintf(line, sizeof(line), "%lu", (unsigned long)it.line);
+        lv_table_set_cell_value(reportTable, i + 1, 0, line);
+        lv_table_set_cell_value(reportTable, i + 1, 1, it.code);
+        lv_table_set_cell_value(reportTable, i + 1, 2, it.reason);
+    }
+    if (more) {
+        snprintf(text, sizeof(text), "and %lu moreâ¦", (unsigned long)more);
+        lv_table_set_cell_value(reportTable, n + 1, 0, "");
+        lv_table_set_cell_value(reportTable, n + 1, 1, "");
+        lv_table_set_cell_value(reportTable, n + 1, 2, text);
+    }
+    lv_obj_scroll_to_y(reportTable, 0, LV_ANIM_OFF);
+    show(reportClose, blocked);
+    show(reportCancel, !blocked);
+    show(reportGo, !blocked);
+    lv_label_set_text(lv_obj_get_child(reportGo, 0), TransformService::hasChoice() ? "Flip only" : "Continue");
+}
+
+void updateTransforms() {
+    TransformService::State st = TransformService::state();
+    bool report = st == TransformService::BLOCKED || st == TransformService::CONFIRM;
+    if (report && TransformService::reportGeneration() != shownReport) {
+        shownReport = TransformService::reportGeneration();
+        fillReport();
+    }
+    bool shown = !lv_obj_has_flag(lv_obj_get_parent(reportDialog), LV_OBJ_FLAG_HIDDEN);
+    if (report != shown) showDialog(reportDialog, report);
+
+    // Greyed out only during a job (S3, D38); Undo also with no step
+    bool job = MachineService::jobActive() || JobService::active();
+    for (lv_obj_t *b : {rotLButton, rotRButton, flipHButton, flipVButton}) setEnabled(b, !job);
+    setEnabled(undoButton, !job && TransformService::undoable());
+}
 void onRetryPreview(lv_event_t *) { PreviewService::retry(); }
 void onReplace(lv_event_t *) { JobService::replace(true); }
 void onKeep(lv_event_t *) { JobService::replace(false); }
@@ -355,8 +464,18 @@ void onFitClicked(lv_event_t *) {
 // has the area
 void updatePreview(bool chosen, bool uploading) {
     PreviewService::State s = chosen ? PreviewService::state() : PreviewService::NONE;
-    bool running = !uploading && (s == PreviewService::FETCHING || s == PreviewService::ANALYSING);
-    if (running) {
+    TransformService::State ts = TransformService::state();
+    bool transforming = ts == TransformService::CHECKING || ts == TransformService::APPLYING ||
+                        (ts == TransformService::ANALYSING && s != PreviewService::READY);
+    bool running = !uploading && (transforming || s == PreviewService::FETCHING || s == PreviewService::ANALYSING);
+    if (running && transforming) {
+        // The transform's name and one bar over its passes (13 §2)
+        static const char *const verbs[4] = {"Rotating 90Â° CCW...", "Rotating 90Â° CW...", "Flipping horizontally...",
+                                             "Flipping vertically..."};
+        setText(previewText, TransformService::makingStep() ? verbs[TransformService::kind()]
+                                                            : "Analysing the job for the preview...");
+        lv_bar_set_value(previewBar, (int32_t)(TransformService::progress() * 1000), LV_ANIM_OFF);
+    } else if (running) {
         setText(previewText, s == PreviewService::FETCHING ? "Downloading from the controller for the preview..."
                                                            : "Analysing the job for the preview...");
         lv_bar_set_value(previewBar, (int32_t)(PreviewService::progress() * 1000), LV_ANIM_OFF);
@@ -372,8 +491,8 @@ void updatePreview(bool chosen, bool uploading) {
         previewCanvas.draw();
         Serial.printf("JobScreen: preview drawn in %lu ms\n", (unsigned long)previewCanvas.lastDrawMs());
     }
-    if (canvasOk) show(previewCanvas.object(), picture && !uploading);
-    show(fitButton, picture && !uploading);
+    if (canvasOk) show(previewCanvas.object(), picture && !uploading && !running);
+    show(fitButton, picture && !uploading && !running);
 
     char text[200] = "";
     bool problem = false;
@@ -406,16 +525,28 @@ void updatePreview(bool chosen, bool uploading) {
     setText(previewInfo, text);
     lv_obj_set_style_text_color(previewInfo, problem ? UITheme::STATE_ALARM : UITheme::TEXT_MEDIUM, 0);
     show(previewInfo, !running && !uploading && text[0]);
+    if (running) retry = false;
     show(retryButton, retry && !uploading);
 
-    // The info line beside Use, with the preview's warnings under it
-    char info[160] = "", warn[200] = "";
+    // The info line beside Use, with the last transform's summary and the preview's warnings
+    // under it (13 §1, D108)
+    char info[160] = "", warn[400] = "";
+    const char *tline = chosen ? TransformService::line() : "";
+    snprintf(warn, sizeof(warn), "%s", tline);
     if (s == PreviewService::READY) {
         formatInfo(info, sizeof(info), r);
-        formatWarnings(warn, sizeof(warn), r);
+        char own[200];
+        formatWarnings(own, sizeof(own), r);
+        if (own[0]) {
+            size_t n = strlen(warn);
+            snprintf(warn + n, sizeof(warn) - n, "%s%s", n ? ";  " : "", own);
+        }
     }
     setText(infoLine, info);
     setText(warnLine, warn);
+    setTextColor(warnLine, chosen && TransformService::lineIsError() ? UITheme::STATE_ALARM
+                           : tline[0]                                 ? UITheme::TEXT_MEDIUM
+                                                                      : UITheme::UI_WARNING);
 }
 
 // --- Building -----------------------------------------------------------------------------
@@ -433,7 +564,7 @@ void createFileLine(lv_obj_t *parent) {
     fileDetail = lv_label_create(fileLine);
     lv_obj_set_style_text_font(fileDetail, FONT_SMALL, 0);
     lv_obj_set_style_text_color(fileDetail, UITheme::TEXT_MEDIUM, 0);
-    lv_obj_set_width(fileDetail, 560);
+    lv_obj_set_width(fileDetail, 600);
     lv_label_set_long_mode(fileDetail, LV_LABEL_LONG_DOT);
     lv_obj_set_pos(fileDetail, 44, 34);
     lv_obj_t *change = lv_label_create(fileLine);
@@ -487,15 +618,16 @@ void createBody(lv_obj_t *parent) {
     lv_obj_set_width(uploadText, AREA_W);
     lv_obj_set_style_text_align(uploadText, LV_TEXT_ALIGN_CENTER, 0);
     uploadBar = lv_bar_create(uploadGroup);
-    lv_obj_set_size(uploadBar, 600, 20);
-    lv_obj_set_pos(uploadBar, 92, 40);
+    lv_obj_set_size(uploadBar, AREA_W - 120, 20);
+    lv_obj_set_pos(uploadBar, 60, 40);
     lv_bar_set_range(uploadBar, 0, 1000);
     lv_obj_set_style_bg_color(uploadBar, UITheme::BG_BUTTON, 0);
     lv_obj_set_style_bg_color(uploadBar, UITheme::ACCENT_PRIMARY, LV_PART_INDICATOR);
-    button(uploadGroup, 312, 84, 160, 56, "Cancel", FONT_MID, onCancelUpload);
+    button(uploadGroup, (AREA_W - 160) / 2, 84, 160, 56, "Cancel", FONT_MID, onCancelUpload);
     lv_obj_add_flag(uploadGroup, LV_OBJ_FLAG_HIDDEN);
 
-    retryButton = button(parent, 312, AREA_Y + 120, 160, 48, LV_SYMBOL_REFRESH "  Retry", FONT_MID, onRetryPreview);
+    retryButton = button(parent, AREA_X + (AREA_W - 160) / 2, AREA_Y + 120, 160, 48, LV_SYMBOL_REFRESH "  Retry", FONT_MID,
+                         onRetryPreview);
     lv_obj_add_flag(retryButton, LV_OBJ_FLAG_HIDDEN);
 
     // The download and analysis, in the preview area while they run
@@ -510,16 +642,28 @@ void createBody(lv_obj_t *parent) {
     lv_obj_set_width(previewText, AREA_W);
     lv_obj_set_style_text_align(previewText, LV_TEXT_ALIGN_CENTER, 0);
     previewBar = lv_bar_create(previewGroup);
-    lv_obj_set_size(previewBar, 600, 16);
-    lv_obj_set_pos(previewBar, 92, 32);
+    lv_obj_set_size(previewBar, AREA_W - 120, 16);
+    lv_obj_set_pos(previewBar, 60, 32);
     lv_bar_set_range(previewBar, 0, 1000);
     lv_obj_set_style_bg_color(previewBar, UITheme::BG_BUTTON, 0);
     lv_obj_set_style_bg_color(previewBar, UITheme::ACCENT_PRIMARY, LV_PART_INDICATOR);
-    button(previewGroup, 312, 60, 160, 48, "Cancel", FONT_MID, onCancelPreview);
+    button(previewGroup, (AREA_W - 160) / 2, 60, 160, 48, "Cancel", FONT_MID, onCancelPreview);
     lv_obj_add_flag(previewGroup, LV_OBJ_FLAG_HIDDEN);
 
     useButton = button(parent, 512, 296, 280, 56, "Use this job  " LV_SYMBOL_RIGHT, FONT_BIG, onUseClicked);
     setButtonColor(useButton, UITheme::BTN_PLAY);
+
+    // The transforms' strip (13 §1); the sixth place is Outline's (M7)
+    const int x0 = STRIP_X, x1 = STRIP_X + STRIP_W + STRIP_GAP;
+    rotLButton = button(parent, x0, AREA_Y, STRIP_W, STRIP_H, "Rot L", FONT_SMALL, onTransformClicked,
+                        (void *)(intptr_t)TransformService::ROTATE_CCW);
+    rotRButton = button(parent, x1, AREA_Y, STRIP_W, STRIP_H, "Rot R", FONT_SMALL, onTransformClicked,
+                        (void *)(intptr_t)TransformService::ROTATE_CW);
+    flipHButton = button(parent, x0, AREA_Y + STRIP_ROW, STRIP_W, STRIP_H, "Flip H", FONT_SMALL, onTransformClicked,
+                         (void *)(intptr_t)TransformService::FLIP_H);
+    flipVButton = button(parent, x1, AREA_Y + STRIP_ROW, STRIP_W, STRIP_H, "Flip V", FONT_SMALL, onTransformClicked,
+                         (void *)(intptr_t)TransformService::FLIP_V);
+    undoButton = button(parent, x0, AREA_Y + 2 * STRIP_ROW, STRIP_W, STRIP_H, "Undo", FONT_SMALL, onUndoClicked);
 }
 
 void createPicker(lv_obj_t *parent) {
@@ -571,6 +715,34 @@ void createDialogs(lv_obj_t *parent) {
     lv_label_set_long_mode(replaceText, LV_LABEL_LONG_WRAP);
     button(replaceDialog, 16, 144, 236, 56, "Replace", FONT_BIG, onReplace);
     button(replaceDialog, 268, 144, 236, 56, "Cancel", FONT_BIG, onKeep);
+
+    // The transform's report (13 §3): over the content, a list that scrolls
+    reportDialog = dialog(parent, 784, 344);
+    reportTitle = label(reportDialog, 16, 10, FONT_BIG, UITheme::TEXT_LIGHT, "");
+    reportText = label(reportDialog, 16, 40, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
+    lv_obj_set_width(reportText, 752);
+    lv_label_set_long_mode(reportText, LV_LABEL_LONG_WRAP);
+    reportTable = lv_table_create(reportDialog);
+    lv_obj_set_pos(reportTable, 8, 80);
+    lv_obj_set_size(reportTable, 768, 186);
+    lv_table_set_column_count(reportTable, 3);
+    lv_table_set_column_width(reportTable, 0, 72);
+    lv_table_set_column_width(reportTable, 1, 260);
+    lv_table_set_column_width(reportTable, 2, 420);
+    lv_obj_set_style_text_font(reportTable, FONT_SMALL, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(reportTable, UITheme::TEXT_LIGHT, LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(reportTable, UITheme::BG_DARKER, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(reportTable, UITheme::BG_DARKER, LV_PART_ITEMS);
+    lv_obj_set_style_border_color(reportTable, UITheme::BG_BUTTON, LV_PART_ITEMS);
+    lv_obj_set_style_pad_top(reportTable, 4, LV_PART_ITEMS);
+    lv_obj_set_style_pad_bottom(reportTable, 4, LV_PART_ITEMS);
+    lv_obj_set_style_pad_left(reportTable, 6, LV_PART_ITEMS);
+    lv_obj_set_style_pad_right(reportTable, 6, LV_PART_ITEMS);
+    lv_obj_clear_flag(reportTable, LV_OBJ_FLAG_CLICK_FOCUSABLE);
+    reportClose = button(reportDialog, 588, 276, 180, 56, "Close", FONT_BIG, onReportClose);
+    reportCancel = button(reportDialog, 396, 276, 180, 56, "Cancel", FONT_BIG, onReportClose);
+    reportGo = button(reportDialog, 588, 276, 180, 56, "Continue", FONT_BIG, onReportGo);
+    setButtonColor(reportGo, UITheme::BTN_PLAY);
 }
 
 }  // namespace
@@ -594,6 +766,12 @@ void JobScreen::update() {
         formatSize(size, sizeof(size), c.size);
         setText(fileName, c.name);
         snprintf(text, sizeof(text), "%s     %s  %s", size, cardName(c.card), folder);
+        if (TransformService::steps()) {
+            char net[FileService::NAME_LEN];
+            TransformService::netName(net, sizeof(net));
+            size_t n = strlen(text);
+            snprintf(text + n, sizeof(text) - n, "     %s: uploads as %s", TransformService::netWord(), net);
+        }
         setText(fileDetail, text);
     } else {
         setText(fileName, "No job chosen");
@@ -637,9 +815,11 @@ void JobScreen::update() {
         return;
     }
 
-    bool canUse = c.set && MachineService::online() && !MachineService::jobActive() && !uploading && !confirming;
+    bool idle = TransformService::state() == TransformService::IDLE;
+    bool canUse = c.set && MachineService::online() && !MachineService::jobActive() && !uploading && !confirming && idle;
     setEnabled(useButton, canUse);
     setEnabled(fileLine, !uploading && !confirming);
+    updateTransforms();
 
     updatePicker();
 }
