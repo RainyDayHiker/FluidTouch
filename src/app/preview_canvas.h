@@ -42,6 +42,10 @@ public:
     uint32_t done() const { return doneRecord; }
     // Run mode: the tool's work position (mm), or hidden. Zoomed in, the view follows it
     void setMarker(bool visible, float x = 0, float y = 0);
+    // The Outline view (specs/14-outline.md §1, D110): the job dimmed and the outline's loops
+    // over it. Takes effect at the next draw()
+    void setOutline(bool on) { outline = on; }
+    bool outlineShown() const { return outline; }
 
 private:
     struct View {
@@ -56,6 +60,7 @@ private:
     // The moves from record `from` up to `to` (exclusive), in the palette
     void drawMoves(const PreviewDraw::Target &t, uint32_t from, uint32_t to, const PreviewDraw::Palette &p);
     void drawOverlays(const PreviewDraw::Target &t);
+    void drawOutline(const PreviewDraw::Target &t);
     void placeMarker();
     static void onEvent(lv_event_t *e);
 
@@ -65,6 +70,7 @@ private:
     void *buffer = nullptr;
     int width = 0, height = 0;
     bool run = false;
+    bool outline = false;
     View view = {1, 0, 0};
     float fitScale = 1;
     float fitMinX = 0, fitMaxX = 0, fitMinY = 0, fitMaxY = 0;  // what Fit shows, mm

@@ -1,6 +1,7 @@
 #include "services/job_service.h"
 #include "services/machine_service.h"
 #include "services/macro_service.h"
+#include "services/outline_service.h"
 #include "services/preview_service.h"
 #include "services/transform_service.h"
 #include <Arduino.h>
@@ -11,6 +12,7 @@ JobService::Prep JobService::prepState = JobService::PREP_IDLE;
 char JobService::prepErrorText[96] = "";
 
 JobService::RunJob JobService::job = {"", "", -1};
+bool JobService::outlineRun = false;
 JobService::RunState JobService::state = JobService::RUN_NONE;
 uint32_t JobService::startMs = 0;
 uint32_t JobService::endMs = 0;
@@ -63,6 +65,7 @@ void JobService::choose(FileService::Card card, const char *folder, const FileSe
     chosen.size = entry.size;
     if (prepState == PREP_FAILED) prepState = PREP_IDLE;
     TransformService::clear();
+    OutlineService::clear();
     PreviewService::load(card, chosen.path, chosen.name, chosen.size);
 }
 
@@ -75,6 +78,7 @@ void JobService::chooseRunning(int32_t size, bool download) {
     if (prepState == PREP_FAILED) prepState = PREP_IDLE;
     learnRunSize(job.path, size);
     TransformService::clear();
+    OutlineService::clear();
     PreviewService::loadForRun(chosen.path, chosen.name, size, download);
 }
 
@@ -86,6 +90,7 @@ void JobService::forget(FileService::Card card, const char *path) {
     if (chosen.set && chosen.card == card && strcmp(chosen.path, path) == 0) {
         chosen.set = false;
         TransformService::clear();
+    OutlineService::clear();
         PreviewService::clear();
     }
 }
@@ -141,7 +146,13 @@ void JobService::prepTaken() {
     if (prepState == PREP_READY) prepState = PREP_IDLE;
 }
 
+void JobService::readyOutline(const char *path, const char *name, int32_t size) {
+    setReady(path, name, size);
+    outlineRun = true;
+}
+
 void JobService::setReady(const char *path, const char *name, int32_t size) {
+    outlineRun = false;
     copy(job.path, sizeof(job.path), path);
     copy(job.name, sizeof(job.name), name);
     job.size = size;
@@ -294,6 +305,7 @@ void JobService::poll() {
             if (s.is_sd_printing && !MacroService::isMacroPath(s.sd_filename)) {
                 // Started elsewhere, or a START whose state change was missed
                 if (strcmp(baseName(s.sd_filename), job.name) != 0) {
+                    outlineRun = false;
                     copy(job.path, sizeof(job.path), s.sd_filename);
                     copy(job.name, sizeof(job.name), baseName(s.sd_filename));
                     job.size = -1;

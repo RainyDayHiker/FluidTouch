@@ -31,7 +31,7 @@ Outline is the sixth place of the strip (728, 220 on screen), a toggle: lit whil
 
 | Item | Behaviour |
 |------|-----------|
-| Outline on | The preview draws the job **dimmed** (its colours mixed most of the way toward the background), the stock box and job zero as before, and over them the outline's loops (`outlineLoops()`) as bright closed lines, 2 px, in one colour; the start point (where the file starts and ends, 13 §3) as a ring. Fit, double tap and drag as before |
+| Outline on | The preview draws the job **dimmed** (its colours 72% of the way toward the background), the stock box, job zero and the probe point as before, and over them the outline's loops (`outlineLoops()`) as closed lines, 2 px, in yellow; a loop of one corner (a lone hole) as a dot. Fit, double tap and drag as before. The trace's start point isn't marked: the library gives it only in the file (`OutlineResult` has no start); for most jobs it is job zero, which the cross shows |
 | Warnings line | The outline's summary (`OutlineResult::summary`) first, then the preview's own warnings (11 §5). A transform's summary (13 §1) comes back when Outline is off |
 | Use this job | Becomes **Run outline** (§2) |
 | Transforms | Still work: the new step's analysis brings its own outline, and the view stays on. Undo the same |
@@ -92,7 +92,7 @@ buttons:
 |--------|------|
 | **Use this job** (play colour) | The chosen job's Use this job (03 §3, 13 §5) from here: the upload with its bar and Cancel, the replace confirm and a failure shown on Run's panel; then Run's start panel for the job. No trip to the Job tab |
 | Run outline again | Back to the outline's start panel (the file is still on the controller) |
-| Back to Job | To the Job tab; Run's panel is dismissed |
+| Back to Job | To the Job tab; Run is back on the outline's start panel, as Run again leaves a job |
 
 ## 4. Services
 
@@ -148,4 +148,30 @@ untouched. `again()` keeps the outline; the end panel's Use this job calls `use(
 
 ## 7. State (2026-11-30)
 
-Drafted; not built.
+Built on `lrt/m7-outline`: PreviewService keeps the analysis's outline (`outlineStatus()`,
+`outlineReport()`, `outlineLoops()`, `writeOutline()`), `OutlineService`, the canvas's Outline
+view, Job's Outline button, report dialog and Run outline, Run's outline check (the confirm,
+the panel, the end's Use this job with its upload and replace confirm). The firmware builds;
+**nothing is run on the device yet.**
+
+Checked in the simulator (the fake FluidNC with HTTP on port 80 serving a scratch folder):
+
+- Run outline's file for `reference-CNC_EscapeWheel.gcode` (4,842 bytes) and
+  `reference-Spoilboard_DogHoles.gcode` (11,876 bytes, 45 loops): SHA-256 and length equal
+  the release's `outline.tsv`, byte for byte; `synthetic-outline-warnings` equal too (with the
+  case's name in the header for the `.nc` name the picker needs).
+- The escape wheel rotated with Outline on: the view stays on with the step's outline, the
+  upload is `reference-CNC_EscapeWheel.r90.outline.gcode`, and the file equals the library's
+  standalone `outlineCheck()` of the same step file (host build).
+- The view (dimmed job, loops, summary on the warnings line, Run outline in place of Use this
+  job); `synthetic-outline-blocking` (B-G10, B-G92, B-UNITS, B-WCS with their line texts);
+  `synthetic-outline-no-cut` ("No cutting moves found."); `synthetic-outline-warnings` (five
+  warnings, Show outline, not asked again after Outline off and on).
+- The upload replacing nothing on a fresh card; Run's start panel with the warning, the
+  confirm, the run ("Outline check" on the panel, no feed override, the outline view with the
+  marker), "Outline done", Use this job uploading the escape wheel from Run and opening its
+  start panel.
+
+Not checked yet: replacing an existing outline file (the second Run outline of a job), the
+replace confirm on Run, Cancel during the outline's upload, a Controller SD job's outline,
+and anything on the device.

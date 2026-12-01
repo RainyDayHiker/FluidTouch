@@ -133,7 +133,11 @@ its hardware check; M9 (inbox, starting with spike S5).
 **M7 (outline) started 2026-11-30** on `lrt/m7-outline`: spec [14](14-outline.md) drafted
 with D110 (the Outline view over the dimmed job, Run outline replacing an older outline file
 without asking) and D111 (the bit raised by hand with a confirm before START; Use this job on
-Run's panel when the outline ends). Not built yet. The rest of this section and
+Run's panel when the outline ends). **Built and checked in the simulator** (14 §7): the
+outline files of both reference jobs equal the editor's byte for byte, the view, the blocked
+list, the warnings confirm, Run outline, the run and Use this job from Run's end. Not run on
+the device yet. Also fixed on this branch: the Job screen's file line and warnings line wrapped
+onto a second line instead of ending in "..." (seen in M6 with a long net name). The rest of this section and
 §2 are the history up to M5, kept for reference.
 
 Git: `main` (equal to `upstream/main`) and `lrt/main`, locally and on the fork, in sync.

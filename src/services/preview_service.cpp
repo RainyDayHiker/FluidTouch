@@ -59,6 +59,10 @@ uint32_t readyGen = 0;
 size_t outlineHeld = 0;
 volatile bool arenaLent = false;
 char analysedPath[FileService::PATH_LEN] = "";
+// The last successful analysis, for its outline (14 §4): what it points to is held at the arena's
+// top until the next analysis
+gcode::Analysis heldAnalysis;
+volatile bool heldValid = false;
 uint32_t estimateRatesGen = 0;
 uint32_t estimateGen = 0;
 
@@ -488,6 +492,8 @@ void task(void *param) {
                     sum.fileBytes = reader.fileSize();
                     outlineHeld = a.outlineStatus == gcode::Status::Ok ? a.outlineHeld : 0;
                     copy(analysedPath, sizeof(analysedPath), localPath);
+                    heldAnalysis = a;
+                    heldValid = true;
                     summarise(sum, a, reader.fileSize());
                 }
                 Serial.printf("PreviewService: analyse %s: status %d, %lu lines in %lu ms, outline %d, peak %lu bytes\n",
@@ -566,6 +572,38 @@ void PreviewService::returnArena() { arenaLent = false; }
 
 const char *PreviewService::localPath() { return analysedPath; }
 
+namespace {
+bool outlineThere() { return current == PreviewService::READY && !taskRunning && !pendingStart && heldValid && arena; }
+}  // namespace
+
+gcode::Status PreviewService::outlineStatus() {
+    if (!outlineThere()) return gcode::Status::NotSupported;
+    if (heldAnalysis.outlineStatus != gcode::Status::Ok) return heldAnalysis.outlineStatus;
+    gcode::OutlineResult r;
+    return gcode::outlineLoops(heldAnalysis, r);
+}
+
+bool PreviewService::outlineReport(gcode::Report &out) {
+    if (!outlineThere()) return false;
+    return gcode::outlineReport(heldAnalysis, out) == gcode::Status::Ok;
+}
+
+gcode::Status PreviewService::outlineLoops(gcode::OutlineResult &out) {
+    if (!outlineThere()) {
+        memset(&out, 0, sizeof(out));
+        return gcode::Status::NotSupported;
+    }
+    return gcode::outlineLoops(heldAnalysis, out);
+}
+
+gcode::Status PreviewService::writeOutline(gcode::ByteWriter &writer, const char *sourceName, gcode::OutlineResult &out) {
+    if (!arenaLent || !heldValid || !arena) {
+        memset(&out, 0, sizeof(out));
+        return gcode::Status::NotSupported;
+    }
+    return gcode::writeOutline(heldAnalysis, writer, sourceName, strlen(sourceName), gcode::Arena{arena, ARENA_SIZE}, out);
+}
+
 void PreviewService::loadForRun(const char *path, const char *name, int32_t size, bool download) {
     loadRequest(FileService::CARD_CONTROLLER, path, name, size, true, !download);
 }
@@ -579,6 +617,7 @@ void PreviewService::loadRequest(FileService::Card card, const char *path, const
     copy(request.name, sizeof(request.name), name);
     request.size = size;
     generation = generation + 1;
+    heldValid = false;
     if (taskRunning) cancelFlag = true;
     pendingStart = true;
     doneBytes = 0;
@@ -590,6 +629,7 @@ void PreviewService::loadRequest(FileService::Card card, const char *path, const
 
 void PreviewService::clear() {
     generation = generation + 1;
+    heldValid = false;
     if (taskRunning) cancelFlag = true;
     pendingStart = false;
     current = NONE;

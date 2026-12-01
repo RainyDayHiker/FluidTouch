@@ -87,7 +87,8 @@ void RunPreview::download() {
 
 void RunPreview::poll() {
     const char *path = JobService::runPath();
-    if (!JobService::active() || strncmp(path, "/sd/", 4) != 0) {
+    // An outline check's file is never offered for download: its preview is the job's (14 §3)
+    if (!JobService::active() || JobService::runIsOutline() || strncmp(path, "/sd/", 4) != 0) {
         if (runKey[0]) reset();
         return;
     }
