@@ -112,8 +112,19 @@ started** (2026-11-28, branch `lrt/m6-transforms`): spec [13](13-transforms.md) 
 D108 (net-result names, warnings once per job, Undo to the original, 8 steps, no Redo, the
 summary on the warnings line) and D109 (the strip right of a 640 x 204 preview). **Built
 and checked in the simulator** (13 §9): all four transforms equal the editor's output byte for
-byte, the dialogs, Undo, the 8 steps, the net names. Not run on the device yet; Cancel mid-way
-and Use this job's upload are still to try there. Then M7, M8; M10 (the battery gauge) once Jeffrey has fitted it and run
+byte, the dialogs, Undo, the 8 steps, the net names. **Run on the device (2026-11-29,
+Jeffrey):** everything in 13 §8 worked, Use this job and Cancel included (13 §9). Two
+display faults found there are fixed on the branch (a double-encoded "°" in the progress
+title; the bar going back once during the check), simulator checked. Open:
+
+- **Run's time left on the rotated CenterWheel** (`CNC_CenterWheel_r90-001.csv`): "started
+  good, went up for a bit, then came down". The job's real per-operation times are within a
+  few percent of the old file's estimate, so the plan isn't the cause. A replay needs the file
+  that ran: it is a newer CenterWheel than `D:\FakeSD`'s (the log has "3.1 ... 3.6 Window
+  finish" and "+ 4 tabs"; FakeSD's has "3 Window finish" and "+ 6 tabs"). Asked Jeffrey for
+  it. The unrotated log still replays within 1.2 min.
+- D100's operation time hidden at a tool change: not looked at on the device.
+- D102 confirmed again: the Job screen's time was within a few minutes on an 80 min job. Then M7, M8; M10 (the battery gauge) once Jeffrey has fitted it and run
 its hardware check; M9 (inbox, starting with spike S5). The rest of this section and
 §2 are the history up to M5, kept for reference.
 

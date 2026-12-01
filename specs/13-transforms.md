@@ -72,7 +72,9 @@ again, as Undo does.
 
 **Expected times on the device** (06, C2, with `applyChecked()`): about 3 s for the escape
 wheel (157 KB), 17 s for the reference job (789 KB), 1½ min for 5 MB, plus the result's
-analysis (11 §2): 1.6 s, 7.7 s and 37 s. No size limit beyond D66's 10 MB.
+analysis (11 §2): 1.6 s, 7.7 s and 37 s. No size limit beyond D66's 10 MB. Seen on the
+device (2026-11-29): the reference job's rotation took about 17 s from the tap to the new
+preview, analysis included, under one bar.
 
 ## 3. The dialogs
 
@@ -216,11 +218,28 @@ file with a 16 KB buffer, taken from the device suite's (and used by M8's genera
 - **On the device:** the reference job rotated within the expected time (§2); a rotated job
   uploaded, run with the bit raised (Z offset) or cut, matching its preview.
 
-## 9. State (2026-11-28)
+## 9. State (2026-11-30)
 
 Built on `lrt/m6-transforms`: `TransformService`, `SdWriter`, PreviewService's `loadStep()`,
 `loadCopy()` and the lent arena, `FileService::upload()` with a remote name, Job's strip,
-progress and report dialog. The firmware builds; **nothing is run on the device yet.**
+progress and report dialog.
+
+**On the device (2026-11-29, Jeffrey, 79fd7ed):** the reference job's Rot R in about 17 s
+in all; Cancel during the bar; a warning asked once per job; Flip's confirm, Cancel leaving
+the job as it was; Rot R then Flip H as `.r90.fh` and Undo twice to the original, then
+greyed out; Rot R then Rot L back to the original; a Controller SD job transformed and undone
+without a download; Use this job with a rotated job (uploaded under the net name, run, Run's
+preview following it: CenterWheel rotated, 82.8 min); the buttons greyed out during a job.
+The blocked list was not tried on the device (it was in the simulator).
+
+Found there and fixed (simulator checked, device not yet):
+
+- **A stray character after "90" in the progress title:** the title's "°" (and the blocked
+  list's "and N more…") had been written double-encoded into `screen_job.cpp`. Now escapes.
+- **The bar went back once during the check:** `check()` rewinds before its first pass, so
+  `SdReader::passes()` was 2 from the start and the second pass drew from 20% again. A rewind
+  before any line is read no longer counts as a pass. The step file is unchanged (the escape
+  wheel's Rot R still equals `transforms.tsv`).
 
 Checked in the simulator (with the fake FluidNC):
 
@@ -237,13 +256,6 @@ Checked in the simulator (with the fake FluidNC):
 - A Controller SD job: transformed from the working folder's copy, Undo back to that copy
   with no download.
 
-Not checked yet:
-
-- Cancel during the check, the apply and the result's analysis: the simulator does them in
-  about 0.1 s. On the device (17 s for the reference job) they can be caught.
-- Use this job end to end: the step is uploaded under the net name (seen in the log), but the
-  simulator's uploads go to port 80 while this run's fake was on 8181, so the size check
-  failed there. To try with a fake on port 80, or on the device.
-- Greyed out during a job, a chained result against the editor's own output (Rot R then
-  Flip H), and every row of §4's table by its taps (the composition was checked by hand and
-  in a script: all eight results and the table's examples).
+Not checked yet: a chained result against the editor's own output (Rot R then Flip H), and
+every row of §4's table by its taps (the composition was checked by hand and in a script: all
+eight results and the table's examples).

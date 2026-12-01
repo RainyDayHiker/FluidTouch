@@ -25,7 +25,8 @@ public:
     bool rewind() override;
     bool failed() const override { return readError; }
 
-    // For a progress bar: bytes read in this pass, the file's size, passes started (1 at first)
+    // For a progress bar: bytes read in this pass, the file's size, passes started (1 at first;
+    // a rewind before any line is read doesn't count)
     uint64_t position() const { return offset; }
     size_t fileSize() const { return size; }
     uint32_t passes() const { return pass; }

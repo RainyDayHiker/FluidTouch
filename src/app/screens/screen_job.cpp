@@ -339,7 +339,7 @@ void fillReport() {
         lv_table_set_cell_value(reportTable, i + 1, 2, it.reason);
     }
     if (more) {
-        snprintf(text, sizeof(text), "and %lu moreâ¦", (unsigned long)more);
+        snprintf(text, sizeof(text), "and %lu more\xE2\x80\xA6", (unsigned long)more);
         lv_table_set_cell_value(reportTable, n + 1, 0, "");
         lv_table_set_cell_value(reportTable, n + 1, 1, "");
         lv_table_set_cell_value(reportTable, n + 1, 2, text);
@@ -470,7 +470,7 @@ void updatePreview(bool chosen, bool uploading) {
     bool running = !uploading && (transforming || s == PreviewService::FETCHING || s == PreviewService::ANALYSING);
     if (running && transforming) {
         // The transform's name and one bar over its passes (13 §2)
-        static const char *const verbs[4] = {"Rotating 90Â° CCW...", "Rotating 90Â° CW...", "Flipping horizontally...",
+        static const char *const verbs[4] = {"Rotating 90\xC2\xB0 CCW...", "Rotating 90\xC2\xB0 CW...", "Flipping horizontally...",
                                              "Flipping vertically..."};
         setText(previewText, TransformService::makingStep() ? verbs[TransformService::kind()]
                                                             : "Analysing the job for the preview...");
