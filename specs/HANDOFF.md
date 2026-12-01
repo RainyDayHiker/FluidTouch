@@ -10,8 +10,8 @@ from `lrt/m5f-splash-terminal`. Jeffrey's device checks on 2026-11-27 closed the
 D100 (the operation's time left, hidden at a tool change), D101 and D102 (Run's time left
 steady after the first probe; the Job screen's time with the allowances), D104 and D105.
 D99's restart at a prompt shows "Another interface is busy" instead of the prompt's text,
-with Continue working; kept as is (D106). Open: tag the build in use `lrt-m5` (and push the
-tag) so the splash and About show `lrt-m5` rather than `lrt-m2+N`.
+with Continue working; kept as is (D106). Tags `lrt-m5` and `lrt-m6` (2026-11-30, the merge
+of `lrt/m6-transforms`) are pushed.
 
 `lrt/m5c-run` (5c, D89 to D94, D98 to D100) is merged into `lrt/main` (2026-11-27). 5c ran on
 the device on 2026-11-26 (Jeffrey, the Third Wheel job from the Controller SD, unmodified);
@@ -128,7 +128,12 @@ title; the bar going back once during the check), simulator checked. Open:
   it is D91 working, not a fault; nothing changed. The rotation doesn't affect the following.
 - D100's operation time hidden at a tool change: not looked at on the device.
 - D102 confirmed again: the Job screen's time was within a few minutes on an 80 min job. Then M7, M8; M10 (the battery gauge) once Jeffrey has fitted it and run
-its hardware check; M9 (inbox, starting with spike S5). The rest of this section and
+its hardware check; M9 (inbox, starting with spike S5).
+
+**M7 (outline) started 2026-11-30** on `lrt/m7-outline`: spec [14](14-outline.md) drafted
+with D110 (the Outline view over the dimmed job, Run outline replacing an older outline file
+without asking) and D111 (the bit raised by hand with a confirm before START; Use this job on
+Run's panel when the outline ends). Not built yet. The rest of this section and
 §2 are the history up to M5, kept for reference.
 
 Git: `main` (equal to `upstream/main`) and `lrt/main`, locally and on the fork, in sync.

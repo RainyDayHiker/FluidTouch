@@ -33,7 +33,7 @@ height, which suits the LowRider's tall jobs.
 | Rot L / Rot R | Rotate 90° CCW / CW (`TransformKind::RotateCCW`, `RotateCW`), §2 |
 | Flip H / Flip V | Mirror X / Y (`FlipH`, `FlipV`), "Flip only" after the W-FLIP confirm (§3, D70) |
 | Undo | Back one step (§4). Greyed out with no step to go back to (none, or at the oldest kept after a 9th) |
-| Outline (M7) | Empty place until M7 |
+| Outline (M7) | The Outline view ([14 §1](14-outline.md#1-the-outline-view-d110)) |
 | File line | The chosen (original) file, as in M5. With steps, its second line names what Use this job uploads: "Rotated: uploads as `name.r90.gcode`" (§4) |
 | Info line | The current step's analysis, as for any job (11 §5) |
 | Warnings line | The last step's summary from the library (`TransformResult::summary`), kept until the next transform or Undo; after Undo, the then-current step's own summary, or nothing at the original. The preview's own warnings follow it (D108) |
