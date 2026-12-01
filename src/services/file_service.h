@@ -77,8 +77,9 @@ public:
         UPLOAD_FAILED,
     };
 
-    // Uploads a display SD file to UPLOAD_FOLDER under its own name
-    static void upload(const char *localPath, bool replace);
+    // Uploads a display SD file to UPLOAD_FOLDER under its own name, or `remoteName` (a
+    // transformed job's, specs/13-transforms.md §5)
+    static void upload(const char *localPath, bool replace, const char *remoteName = nullptr);
     static void cancelUpload();
     static UploadState uploadState() { return uploadStateValue; }
     static uint32_t uploadSent();
@@ -86,6 +87,7 @@ public:
     static const char *uploadError() { return uploadErrorText; }
     // The file on the controller, once UPLOAD_DONE
     static const char *uploadedPath() { return uploadRemotePath; }
+    static const char *uploadedName() { return uploadName; }
     // Back to UPLOAD_IDLE after DONE or FAILED
     static void clearUpload();
 

@@ -107,9 +107,28 @@ Older open questions (Q2 to Q20, OneDrive inbox and Move) are in
 
 ## 1. Where things stand
 
-**M1 to M5 are done and checked on the device** (M5 on 2026-11-27). Next: M10 (the battery
-gauge) once Jeffrey has fitted it and run its hardware check; M6 (transforms) and M9 (inbox,
-starting with spike S5) as in 08, when Jeffrey picks the next. The rest of this section and
+**M1 to M5 are done and checked on the device** (M5 on 2026-11-27). **M6 (transforms) is
+started** (2026-11-28, branch `lrt/m6-transforms`): spec [13](13-transforms.md) drafted with
+D108 (net-result names, warnings once per job, Undo to the original, 8 steps, no Redo, the
+summary on the warnings line) and D109 (the strip right of a 640 x 204 preview). **Built
+and checked in the simulator** (13 §9): all four transforms equal the editor's output byte for
+byte, the dialogs, Undo, the 8 steps, the net names. **Run on the device (2026-11-29,
+Jeffrey):** everything in 13 §8 worked, Use this job and Cancel included (13 §9). Two
+display faults found there are fixed on the branch (a double-encoded "°" in the progress
+title; the bar going back once during the check), simulator checked. Open:
+
+- **Run's time left on the rotated CenterWheel** (`CNC_CenterWheel_r90-001.csv`, Jeffrey: "started
+  good, went up for a bit, then came down"): replayed against the file that ran (Jeffrey's
+  `SwingTime/FreeCAD/CNC/CNC_CenterWheel.gcode`, rotated on the host: 12,363 of 12,715 lines
+  changed). The tracker follows all 18 operations; from 15 min on time left is within 1.2 min
+  of the truth, each operation's within 0.4 min, the factor 1.03 to 1.05. The rise: from 2 to
+  about 3.5 min of running time the value goes up about half a minute (72.1 to 72.7 min) while
+  the factor starts learning (CORRECT_AFTER_S, 2 min) and moves from 1.00 to 1.03, then counts
+  down. It moves toward the truth (it started 2.3 min short, the estimate being 3% short), so
+  it is D91 working, not a fault; nothing changed. The rotation doesn't affect the following.
+- D100's operation time hidden at a tool change: not looked at on the device.
+- D102 confirmed again: the Job screen's time was within a few minutes on an 80 min job. Then M7, M8; M10 (the battery gauge) once Jeffrey has fitted it and run
+its hardware check; M9 (inbox, starting with spike S5). The rest of this section and
 §2 are the history up to M5, kept for reference.
 
 Git: `main` (equal to `upstream/main`) and `lrt/main`, locally and on the fork, in sync.

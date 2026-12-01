@@ -80,11 +80,13 @@ bool SdReader::next(gcode::Line &out) {
 }
 
 bool SdReader::rewind() {
+    // A rewind before any line is read isn't a new pass: check() rewinds before its first pass
+    // (13 §2), which moved the transform's bar back by one pass.
+    if (index > 0) pass++;
     have = at = 0;
     index = 0;
     offset = 0;
     readError = false;
-    pass++;
     return file.seek(0);
 }
 

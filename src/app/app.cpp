@@ -16,6 +16,7 @@
 #include "services/run_follow.h"
 #include "services/run_preview.h"
 #include "services/terminal_service.h"
+#include "services/transform_service.h"
 
 bool LrtApp::running = false;
 
@@ -39,6 +40,7 @@ void LrtApp::loop() {
     FileService::poll();
     JobService::poll();
     PreviewService::poll();
+    TransformService::poll();
     RunFollow::poll();
     RunPreview::poll();
     MacroService::poll();

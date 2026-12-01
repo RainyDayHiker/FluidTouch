@@ -110,14 +110,14 @@ previews that file, transforms it, and hands it to Run (D48).
 +--------------------------------------------------------------------------------+
 | Spoilboard_DogHoles.gcode    789 KB    Controller SD  /jobs           [Change] |
 |--------------------------------------------------------------------------------|
-|                                                                         [Fit]  |
-|                          preview  784 x 204   (M5)                             |
-|                                                                                |
+|                                                   [Fit] | [Rot L ] [Rot R ]    |
+|                   preview  640 x 204   (M5)             | [Flip H] [Flip V]    |
+|                                                         | [ Undo ] [Outline]   |
 |--------------------------------------------------------------------------------|
 | 520 x 864 mm  Z -19..15  T2  90 ops  ~2h10  (M5)          +-----------------+  |
 | Preview shows the first 63% of the job   (warnings, M5)   | Use this job  > |  |
 +--------------------------------------------------------------------------------+
-  M6 adds [Rot L][Rot R][Flip H][Flip V] [Outline] [Undo]; the preview gives up a row for them
+  The strip right of the preview is M6's (D109, [13](13-transforms.md)); Outline is M7's
 ```
 
 | Control | Behaviour |
@@ -126,16 +126,17 @@ previews that file, transforms it, and hands it to Run (D48).
 | Use this job | A file on the controller's SD: chosen, and Run opens on its start panel. A file on the display SD: uploaded first to `/sd/fluidtouch/uploads/` (D53) with a progress bar and Cancel; a file of that name already there is overwritten after a confirm ([05 §5](05-file-workflow.md#5-on-the-controller)); the upload counts once the controller lists it at the right size (S6); then Run's start panel. Greyed out while a job runs (S3) |
 | Preview (M5) | Top view. Cuts coloured by depth, rapids thin and dim, stock box, job zero, probe point. Double tap = zoom in at that point; drag (zoomed in) = move; Fit (its corner) = whole job ([11 §4](11-preview.md#4-the-job-preview)). Without a picture it says why, or shows the download and analysis with a bar and Cancel |
 | Info line (M5) | Left of Use this job (D83): extents, Z range, tools, operation count, time estimate (D80, with allowances for probes, homing and prompts: D101, D102); the preview's own warnings on the line under it (P3, D82; the transform report's come in M6) ([11 §5](11-preview.md#5-the-info-line-and-the-time-estimate)) |
-| Rot L / Rot R (M6) | Rotate 90 CCW / CW per CNC-Tools spec 06 |
+| Rot L / Rot R (M6) | Rotate 90 CCW / CW per CNC-Tools spec 06 ([13](13-transforms.md)) |
 | Flip H / Flip V (M6) | Mirror per CNC-Tools spec 12. "Flip only", with the climb/conventional warning (W-FLIP) shown and confirmed (D70). "Flip and reverse cuts" once CNC-Tools ports it (its C4) |
 | Move (later, D70) | Enter X and Y shift in mm. Preview shows the result against the stock box. Comes once Move is a G-code Editor feature with a device contract |
-| Blocked (M6) | If a transform can't be done faithfully: a list of line numbers and reasons; nothing changes |
-| Undo (M6) | Steps back one transform (each step is a file in the working folder) |
+| Blocked (M6) | If a transform can't be done faithfully: a list of line numbers, line texts and reasons; nothing changes. Warnings only: the same list to confirm, once per job (D108, [13 §3](13-transforms.md#3-the-dialogs)) |
+| Undo (M6) | Steps back one transform, down to the original, at most 8 steps; no Redo (each step is a file in the working folder, D108) |
 | Outline (M7) | Switches the preview to the outline: outer edge of the cut, one loop per separate part. Shows "Run outline" in place of "Use this job" |
 | Run outline (M7) | Uploads the generated outline file and opens Run's start panel for it, marked as an outline check: rapids only, no Z, raise the bit first. After it finishes, the real job is still selected |
 
-With transforms (M6), "Use this job" uploads the working copy under a new name
-(`name.r90.gcode`, `name.fh.gcode`; Move's later) into the same uploads folder.
+With transforms (M6), "Use this job" uploads the current step under a name for the net
+result of the steps (`name.r90.gcode`, `name.fh.gcode`, `name.r90.fh.gcode`; [13 §4](13-transforms.md#4-steps-undo-and-the-name);
+Move's later) into the same uploads folder.
 
 ### File picker
 

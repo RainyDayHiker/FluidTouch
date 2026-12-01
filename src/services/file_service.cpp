@@ -362,7 +362,7 @@ void FileService::finishRequest(bool ok, const char *error) {
         if (ok && findInListing(uploadName, size)) {
             uploadStateValue = UPLOAD_EXISTS;
         } else {
-            upload(uploadLocalPath, true);
+            upload(uploadLocalPath, true, uploadName);
         }
     } else if (done == REQUEST_SIZE) {
         int32_t size = -1;
@@ -433,9 +433,9 @@ bool FileService::remove(Card card, const char *path) {
 
 // --- Uploading -----------------------------------------------------------------------
 
-void FileService::upload(const char *localPath, bool replace) {
+void FileService::upload(const char *localPath, bool replace, const char *remoteName) {
     if (localPath != uploadLocalPath) copy(uploadLocalPath, sizeof(uploadLocalPath), localPath);
-    copy(uploadName, sizeof(uploadName), baseName(uploadLocalPath));
+    if (remoteName != uploadName) copy(uploadName, sizeof(uploadName), remoteName ? remoteName : baseName(uploadLocalPath));
     join(uploadRemotePath, sizeof(uploadRemotePath), UPLOAD_FOLDER, uploadName);
     uploadErrorText[0] = '\0';
 

@@ -93,7 +93,8 @@ G18/G19 arc, or one the library couldn't interpret, as a straight move to its en
 
 ## 4. The Job preview
 
-- **Layout (D83):** the preview area is 784 x 204 under the file line (content y 80 to 284);
+- **Layout (D83, D109):** the preview area is 784 x 204 under the file line (content y 80 to 284),
+  640 x 204 from M6 with the transforms' strip right of it ([13 §1](13-transforms.md#1-on-the-job-screen-d109));
   the info line and the warnings under it are left of Use this job (y 296 to 352). With no
   picture the area says why: "Choose a job to see its preview.", the download or analysis
   with its bar and Cancel, the upload, the reasons of §2 with Retry, "No XY moves to draw."
