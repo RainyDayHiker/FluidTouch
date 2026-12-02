@@ -136,7 +136,11 @@ without asking) and D111 (the bit raised by hand with a confirm before START; Us
 Run's panel when the outline ends). **Built and checked in the simulator** (14 §7): the
 outline files of both reference jobs equal the editor's byte for byte, the view, the blocked
 list, the warnings confirm, Run outline, the run and Use this job from Run's end. Not run on
-the device yet. Also fixed on this branch: the Job screen's file line and warnings line wrapped
+the device yet. **2026-12-01:** the simulator gaps closed (14 §7): a Controller SD job's
+outline, the outline file replaced without asking, the replace confirm on Run, Cancel during
+the uploads. That last one found a bug, fixed as D112 (a Cancel after the last byte left the
+upload "done" and Run outline greyed out until a restart). Next: Jeffrey's device run (14 §6).
+Also fixed on this branch: the Job screen's file line and warnings line wrapped
 onto a second line instead of ending in "..." (seen in M6 with a long net name). The rest of this section and
 §2 are the history up to M5, kept for reference.
 

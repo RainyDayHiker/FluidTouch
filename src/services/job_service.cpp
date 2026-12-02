@@ -90,7 +90,7 @@ void JobService::forget(FileService::Card card, const char *path) {
     if (chosen.set && chosen.card == card && strcmp(chosen.path, path) == 0) {
         chosen.set = false;
         TransformService::clear();
-    OutlineService::clear();
+        OutlineService::clear();
         PreviewService::clear();
     }
 }

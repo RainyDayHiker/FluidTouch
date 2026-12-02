@@ -172,6 +172,23 @@ Checked in the simulator (the fake FluidNC with HTTP on port 80 serving a scratc
   marker), "Outline done", Use this job uploading the escape wheel from Run and opening its
   start panel.
 
-Not checked yet: replacing an existing outline file (the second Run outline of a job), the
-replace confirm on Run, Cancel during the outline's upload, a Controller SD job's outline,
-and anything on the device.
+Checked in the simulator on 2026-12-01 (the escape wheel, `CNC_EscapeWheel.gcode`, the fake at
+20x speed):
+
+- **A Controller SD job's outline:** chosen from `/jobs` on the fake's card, downloaded and
+  analysed, Outline on, Run outline uploads `CNC_EscapeWheel.outline.gcode` (4,832 bytes),
+  the confirm, the run, "Outline done"; Use this job then opens the job's start panel at once
+  (a Controller SD job needs no upload).
+- **Replacing the outline file:** Run outline with the file already there, from Job and again
+  after "Run outline again": uploaded over it each time, no dialog.
+- **The replace confirm on Run:** a Display SD job already uploaded once; after its outline,
+  Use this job on Run's end panel asks "CNC_EscapeWheel.gcode is already on the controller, in
+  /fluidtouch/uploads/. Replace it?"; Cancel returns to the end panel, Replace uploads and opens
+  the job's start panel.
+- **Cancel during an upload** (the fake's HTTP at 1 KB/s): found that a Cancel after the last
+  byte was sent didn't take: the upload finished unfollowed and Run outline stayed greyed out.
+  Fixed (D112). Then, on Job: Cancel hides the bar, the upload ends as cancelled, and Run
+  outline works again; on Run's end panel: Cancel during Use this job's upload returns to the
+  three buttons, and Use this job again asks to replace and goes on to the job's start panel.
+
+Not checked yet: anything on the device.
