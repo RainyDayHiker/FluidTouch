@@ -13,9 +13,11 @@ instead of hiding (D113, from the device).
 **Still to see on the device:** D113, the time beside "op N of M" gone while a tool change's
 prompt waits and back for the next operation (checked in the simulator only).
 
-**Next:** M8, New jobs, starting with New Surfacing Job ([10](10-new-jobs.md), D78, D107;
-library 0.7.0-build.116 already passes on the device). Branch `lrt/m8-...` from `lrt/main`;
-review the screen's control list with Jeffrey before building it. Then M10 (battery gauge,
+**M8 (New jobs, [10](10-new-jobs.md), D78, D107, D114) is built** on `lrt/m8-new-jobs`
+(2026-12-03): the New job card, New Surfacing Job's form, Create into the working folder and the
+preview, the kept values. Checked in the simulator (10 §10), including both jobs byte-identical
+to the editor's; **not run on the device yet.** Next: Jeffrey's device check (10 §9: a probed job
+and a keep-Z one cut through their prompts; how the 40 px fields feel), then merge. Then M10 (battery gauge,
 [12](12-battery.md)) once Jeffrey has fitted it and run its hardware check (12 §6); M9 (inbox,
 starting with spike S5). The temporary machine picker (D57) goes at the end of development.
 

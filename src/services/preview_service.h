@@ -127,6 +127,9 @@ public:
     // The working folder on the display SD, and the transforms' steps in it
     static const char *const WORK_FOLDER;
     static const char *const STEPS_FOLDER;
+    // Empties the working folder (02 §5), making it if needed; only while not busy() (a new
+    // job, specs/10-new-jobs.md §5)
+    static bool clearWork();
 
     // Call from the main loop
     static void poll();

@@ -28,16 +28,28 @@ lv_obj_t *padValue;
 lv_obj_t *padRange;
 lv_obj_t *minusKey;
 lv_obj_t *pointKey;
-char padText[16];
+char padText[Entry::DECIMAL_LEN + 1];
 bool padFresh;  // the first key replaces the value shown at the start
 float padMin, padMax;
 int padDecimals;
 Entry::NumberDone padDone;
 void *padCtx;
+// decimal(): the text is returned as typed, and padInfo is shown instead of the range
+bool padIsText;
+char padInfo[96];
+Entry::TextDone padTextDone;
 
-void showPadText() { setText(padValue, padText[0] ? padText : "0"); }
+// A number keypad holds at most 15 characters, as before decimal() came
+size_t padLimit() { return padIsText ? sizeof(padText) : 16; }
+
+void showPadText() { setText(padValue, padText[0] ? padText : (padIsText ? "" : "0")); }
 
 void showRange(bool refused) {
+    if (padIsText) {
+        setText(padRange, padInfo);
+        setTextColor(padRange, UITheme::TEXT_MEDIUM);
+        return;
+    }
     char a[16], b[16], buf[64];
     Entry::formatNumber(a, sizeof(a), padMin, padDecimals);
     Entry::formatNumber(b, sizeof(b), padMax, padDecimals);
@@ -60,19 +72,20 @@ void onPadKey(lv_event_t *e) {
         // Toggles the sign
         if (padText[0] == '-') {
             memmove(padText, padText + 1, len);
-        } else if (len + 1 < sizeof(padText)) {
+        } else if (len + 1 < padLimit()) {
             memmove(padText + 1, padText, len + 1);
             padText[0] = '-';
         }
     } else if (key == '.') {
-        if (!strchr(padText, '.') && len + 2 < sizeof(padText)) {
-            if (len == 0 || (len == 1 && padText[0] == '-')) strcat(padText, "0");
+        if (!strchr(padText, '.') && len + 2 < padLimit()) {
+            // A text field keeps what is typed (".5" is the library's to read)
+            if (!padIsText && (len == 0 || (len == 1 && padText[0] == '-'))) strcat(padText, "0");
             strcat(padText, ".");
         }
-    } else if (len + 1 < sizeof(padText)) {
-        // At most padDecimals after the point
+    } else if (len + 1 < padLimit()) {
+        // At most padDecimals after the point (a text field: any number)
         const char *point = strchr(padText, '.');
-        if (!point || (int)strlen(point + 1) < padDecimals) {
+        if (padIsText || !point || (int)strlen(point + 1) < padDecimals) {
             padText[len] = key;
             padText[len + 1] = '\0';
         }
@@ -84,6 +97,11 @@ void onPadKey(lv_event_t *e) {
 void onPadCancel(lv_event_t *) { showDialog(pad, false); }
 
 void onPadOk(lv_event_t *) {
+    if (padIsText) {
+        showDialog(pad, false);
+        if (padTextDone) padTextDone(padText, padCtx);
+        return;
+    }
     char *end;
     float value = strtof(padText, &end);
     bool valid = padText[0] && end != padText && *end == '\0';
@@ -205,16 +223,35 @@ void number(const char *title, float value, float min, float max, int decimals, 
     char buf[96];
     snprintf(buf, sizeof(buf), unit && unit[0] ? "%s (%s)" : "%s", title, unit);
     setText(padTitle, buf);
+    padIsText = false;
     padMin = min;
     padMax = max;
     padDecimals = decimals;
     padDone = done;
     padCtx = ctx;
-    formatNumber(padText, sizeof(padText), value, decimals);
+    formatNumber(padText, padLimit(), value, decimals);
     padFresh = true;
     // Keys that can't be used here are left out
     if (min < 0) lv_obj_clear_flag(minusKey, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(minusKey, LV_OBJ_FLAG_HIDDEN);
     if (decimals > 0) lv_obj_clear_flag(pointKey, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(pointKey, LV_OBJ_FLAG_HIDDEN);
+    showPadText();
+    showRange(false);
+    showDialog(pad, true);
+}
+
+void decimal(const char *title, const char *text, const char *info, TextDone done, void *ctx) {
+    if (!pad) createPad();
+    setText(padTitle, title);
+    padIsText = true;
+    padTextDone = done;
+    padCtx = ctx;
+    strncpy(padText, text ? text : "", sizeof(padText) - 1);
+    padText[sizeof(padText) - 1] = '\0';
+    strncpy(padInfo, info ? info : "", sizeof(padInfo) - 1);
+    padInfo[sizeof(padInfo) - 1] = '\0';
+    padFresh = true;
+    lv_obj_clear_flag(minusKey, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(pointKey, LV_OBJ_FLAG_HIDDEN);
     showPadText();
     showRange(false);
     showDialog(pad, true);

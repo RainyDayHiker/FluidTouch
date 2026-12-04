@@ -20,9 +20,13 @@ public:
         char path[FileService::PATH_LEN];
         char name[FileService::NAME_LEN];
         int32_t size;
+        char source[48];  // a new job: its generator's title, shown instead of the card (10 §5); else empty
     };
     static const Choice &choice() { return chosen; }
     static void choose(FileService::Card card, const char *folder, const FileService::Entry &entry);
+    // A new job written into the working folder (specs/10-new-jobs.md §5): chosen as a display SD
+    // file, with `source` (the generator's title) for the file line
+    static void chooseNew(const char *path, const char *name, int32_t size, const char *source);
     // The running job's file becomes the chosen one, previewed during the cut (Run, D72, D94):
     // `size` from the controller's listing (-1 if unknown); `download` now, or the working
     // folder's copy of that size

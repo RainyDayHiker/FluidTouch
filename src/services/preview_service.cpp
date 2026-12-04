@@ -559,6 +559,8 @@ void PreviewService::loadCopy(const char *path, const char *name, int32_t size) 
     loadRequest(FileService::CARD_CONTROLLER, path, name, size, false, true);
 }
 
+bool PreviewService::clearWork() { return !busy() && clearWorkFolder(); }
+
 bool PreviewService::lendArena(gcode::Arena &out) {
     if (current != READY || taskRunning || pendingStart || arenaLent || !arena) return false;
     if (outlineHeld >= ARENA_SIZE) return false;

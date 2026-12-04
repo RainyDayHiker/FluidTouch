@@ -11,6 +11,7 @@
 #include "services/job_service.h"
 #include "services/machine_service.h"
 #include "services/macro_service.h"
+#include "services/new_job_service.h"
 #include "services/outline_service.h"
 #include "services/position_log.h"
 #include "services/preview_service.h"
@@ -43,6 +44,7 @@ void LrtApp::loop() {
     PreviewService::poll();
     TransformService::poll();
     OutlineService::poll();
+    NewJobService::poll();
     RunFollow::poll();
     RunPreview::poll();
     MacroService::poll();
