@@ -1,8 +1,28 @@
-# Handoff — state as of 2026-11-27 (M5 done; the splash and terminal merged)
+# Handoff — state as of 2026-12-03 (M7 done and merged)
 
 Sections 1 and 2 are rewritten at the end of each working session.
 
-## 0. Pick up here (2026-11-27)
+## 0. Pick up here (2026-12-03)
+
+**M7 (outline check, [14](14-outline.md), D110 to D113) is done (2026-12-03):** checked in
+the simulator (14 §7) and on the device by Jeffrey, all good. Merged into `lrt/main` and tagged
+`lrt-m7`. Found and fixed on the way: an upload's Cancel after the last byte left Run outline
+greyed out (D112, simulator); the operation's time left showed "~0:01" through a tool change
+instead of hiding (D113, from the device).
+
+**Still to see on the device:** D113, the time beside "op N of M" gone while a tool change's
+prompt waits and back for the next operation (checked in the simulator only).
+
+**Next:** M8, New jobs, starting with New Surfacing Job ([10](10-new-jobs.md), D78, D107;
+library 0.7.0-build.116 already passes on the device). Branch `lrt/m8-...` from `lrt/main`;
+review the screen's control list with Jeffrey before building it. Then M10 (battery gauge,
+[12](12-battery.md)) once Jeffrey has fitted it and run its hardware check (12 §6); M9 (inbox,
+starting with spike S5). The temporary machine picker (D57) goes at the end of development.
+
+**Still open (not blocking):** the display SD's write errors (errno 5 on the first download
+after boot, D86 retries it): watch whether they show up again.
+
+## 0a. M5 notes (2026-11-27, kept for reference)
 
 **M5 is done (2026-11-27).** Every part is merged into `lrt/main`: 5a to 5c, D98 to D103,
 and the boot splash with the version from git (D104) and Settings > Tools > Terminal (D105)
