@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gcode/io.h"
+#include "gcode/outline.h"
 #include "services/file_service.h"
 #include "services/job_notes.h"
 #include "services/segment_list.h"
@@ -111,6 +112,17 @@ public:
     static void returnArena();
     // The file the preview analysed (READY): a display SD path
     static const char *localPath();
+
+    // The Outline Check the last analysis built (specs/14-outline.md §4), read where it is held
+    // at the arena's top; only while READY and idle (NotSupported otherwise). Ok, Blocked (the
+    // report blocks), or why there is none (OutOfMemory, Cancelled, ...)
+    static gcode::Status outlineStatus();
+    // Its report (CNC-Tools 13 §4); false without an outline
+    static bool outlineReport(gcode::Report &out);
+    // Its loops and summary
+    static gcode::Status outlineLoops(gcode::OutlineResult &out);
+    // On a worker task, with the arena lent (lendArena()): the outline's file (CNC-Tools 13 §3)
+    static gcode::Status writeOutline(gcode::ByteWriter &writer, const char *sourceName, gcode::OutlineResult &out);
 
     // The working folder on the display SD, and the transforms' steps in it
     static const char *const WORK_FOLDER;

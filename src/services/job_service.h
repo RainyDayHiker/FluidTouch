@@ -52,6 +52,11 @@ public:
     static int32_t runSize() { return job.size; }
     // The running job's size learnt later (a job started elsewhere): kept when the name is the same
     static void learnRunSize(const char *path, int32_t size);
+    // Run outline (specs/14-outline.md §2): the uploaded outline file becomes Run's job, marked
+    // as an outline check; the chosen job doesn't change
+    static void readyOutline(const char *path, const char *name, int32_t size);
+    // Run's job is an outline check (until another job is made ready or one starts elsewhere)
+    static bool runIsOutline() { return outlineRun; }
 
     static void start();     // READY: $SD/Run
     static void pause();     // RUNNING: feed hold
@@ -90,6 +95,7 @@ private:
     static char prepErrorText[96];
 
     static RunJob job;
+    static bool outlineRun;
     static RunState state;
     static uint32_t startMs;
     static uint32_t endMs;

@@ -64,8 +64,11 @@ uint32_t RunFollow::leftMs() {
 
 uint32_t RunFollow::opLeftMs() {
     if (!plansTime() || !timeLeft.known() || !inOp || !lastOp || opEndFor != lastOp || !opEndFound) return 0;
+    // Hidden at a prompt (a tool change's M0 has no move, so the match stays on the operation's
+    // last move) and once the operation's time is spent (D100, D113)
+    if (JobService::runState() == JobService::RUN_PROMPT) return 0;
     double s = timeLeft.leftUntil(opEndFeed, opEndOther, runSeconds());
-    return (uint32_t)(fmax(1, s) * 1000.0);
+    return s < 1 ? 0 : (uint32_t)(s * 1000.0);
 }
 
 const char *RunFollow::message(const char *controllerMessage) {

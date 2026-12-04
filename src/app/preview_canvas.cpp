@@ -29,7 +29,19 @@ const uint32_t MARKER = 0xFF4A3D;
 const int MARKER_SIZE = 21;     // pixels, odd so the cross has a middle
 const float FOLLOW_EDGE = 0.15f;  // zoomed in, the view centres when the tool comes this close to an edge
 
+// The Outline view (14 §1): the job's colours this far toward the background, the loops over it
+const float DIM = 0.72f;
+const uint32_t OUTLINE = 0xFFD54A;
+
 uint16_t rgb(uint32_t hex) { return lv_color_to_u16(lv_color_hex(hex)); }
+
+uint32_t dimmed(uint32_t hex) {
+    auto mix = [](uint32_t c, uint32_t b) { return (uint32_t)(c + (b - (float)c) * DIM + 0.5f); };
+    uint32_t r = mix((hex >> 16) & 0xFF, (BACKGROUND >> 16) & 0xFF);
+    uint32_t g = mix((hex >> 8) & 0xFF, (BACKGROUND >> 8) & 0xFF);
+    uint32_t b = mix(hex & 0xFF, BACKGROUND & 0xFF);
+    return (r << 16) | (g << 8) | b;
+}
 
 }  // namespace
 
@@ -59,6 +71,14 @@ Palette jobColours() {
     Palette p;
     for (int i = 0; i < 8; i++) p.levels[i] = rgb(LEVELS[i]);
     p.rapid = rgb(RAPID);
+    return p;
+}
+
+// The Outline view: the job dimmed
+Palette dimColours() {
+    Palette p;
+    for (int i = 0; i < 8; i++) p.levels[i] = rgb(dimmed(LEVELS[i]));
+    p.rapid = rgb(dimmed(RAPID));
     return p;
 }
 
@@ -388,6 +408,39 @@ void PreviewCanvas::drawOverlays(const Target &t) {
     }
 }
 
+void PreviewCanvas::drawOutline(const Target &t) {
+    gcode::OutlineResult r;
+    if (PreviewService::outlineLoops(r) != gcode::Status::Ok || r.empty) return;
+    const View v = view;
+    // Corners are fixed point at the file's precision, in its units; the view is in mm
+    double unit = PreviewService::summary().inch ? 25.4 : 1.0;
+    for (int i = 0; i < r.precision; i++) unit /= 10;
+    auto px = [&](double x) { return (float)((x * unit - v.ox) * v.scale); };
+    auto py = [&](double y) { return (float)((height - 1) - (y * unit - v.oy) * v.scale); };
+    const uint16_t c = rgb(OUTLINE);
+    for (uint32_t k = 0; k < r.loopCount; k++) {
+        uint32_t from = r.loopStarts[k], to = r.loopStarts[k + 1];
+        if (to <= from) continue;
+        // A loop closed back to its first corner; one corner (a lone hole) as a dot
+        float x0 = px(r.corners[2 * from]), y0 = py(r.corners[2 * from + 1]);
+        if (to - from == 1) {
+            int x = (int)floorf(x0 + 0.5f), y = (int)floorf(y0 + 0.5f);
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dx = -2; dx <= 2; dx++) plot(t, x + dx, y + dy, c);
+            }
+            continue;
+        }
+        float lx = x0, ly = y0;
+        for (uint32_t i = from + 1; i <= to; i++) {
+            uint32_t j = i == to ? from : i;
+            float x = px(r.corners[2 * j]), y = py(r.corners[2 * j + 1]);
+            line(t, lx, ly, x, y, c, true);
+            lx = x;
+            ly = y;
+        }
+    }
+}
+
 void PreviewCanvas::draw() {
     if (!canvas) return;
     uint32_t start = millis();
@@ -401,10 +454,11 @@ void PreviewCanvas::draw() {
 
     const SegmentList *list = PreviewService::segments();
     if (list && PreviewService::summary().hasJob) {
-        drawMoves(t, 0, list->records(), jobColours());
+        drawMoves(t, 0, list->records(), outline ? dimColours() : jobColours());
         // Run mode: what is done over it
-        if (run) drawMoves(t, 0, doneRecord, cutColours());
+        if (run && !outline) drawMoves(t, 0, doneRecord, cutColours());
         drawOverlays(t);
+        if (outline) drawOutline(t);
     }
     lv_obj_invalidate(canvas);
     placeMarker();
@@ -422,6 +476,10 @@ void PreviewCanvas::setDone(uint32_t record) {
         // A new run: the whole picture again
         doneRecord = record;
         draw();
+        return;
+    }
+    if (outline) {
+        doneRecord = record;  // the outline check's run has no cut layer (14 §3)
         return;
     }
     lv_draw_buf_t *buf = lv_canvas_get_draw_buf(canvas);

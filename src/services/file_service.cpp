@@ -34,6 +34,9 @@ uint32_t FileService::connectedAtMs = 0;
 int FileService::rateAxis = 0;
 
 FileService::UploadState FileService::uploadStateValue = FileService::UPLOAD_IDLE;
+// Cancel pressed while sending: UploadManager stops only while it still streams; once every
+// byte is out it waits for the reply and finishes. Either way the upload ends as cancelled.
+static bool uploadCancelled = false;
 FileService::SizeState FileService::sizeStateValue = FileService::SIZE_IDLE;
 bool FileService::sizeWanted = false;
 char FileService::sizePathValue[FileService::PATH_LEN] = "";
@@ -438,6 +441,7 @@ void FileService::upload(const char *localPath, bool replace, const char *remote
     if (remoteName != uploadName) copy(uploadName, sizeof(uploadName), remoteName ? remoteName : baseName(uploadLocalPath));
     join(uploadRemotePath, sizeof(uploadRemotePath), UPLOAD_FOLDER, uploadName);
     uploadErrorText[0] = '\0';
+    uploadCancelled = false;
 
     auto fail = [](const char *text) {
         uploadStateValue = UPLOAD_FAILED;
@@ -465,6 +469,7 @@ void FileService::upload(const char *localPath, bool replace, const char *remote
 void FileService::cancelUpload() {
     if (uploadStateValue == UPLOAD_SENDING) {
         UploadManager::cancel();
+        uploadCancelled = true;
     } else if (uploadStateValue == UPLOAD_CHECKING || uploadStateValue == UPLOAD_VERIFYING) {
         request = REQUEST_NONE;
         FluidNCClient::clearMessageCallback();
@@ -532,7 +537,13 @@ void FileService::poll() {
 
     if (uploadStateValue == UPLOAD_SENDING) {
         const HttpUploadState &s = UploadManager::state();
-        if (s.completed) {
+        if (s.completed && uploadCancelled) {
+            // Sent in full before the cancel took: the file may be on the controller, but
+            // nobody follows this upload any more
+            Serial.printf("FileService: upload of %s cancelled (%s)\n", uploadName, s.success ? "sent in full" : s.error);
+            uploadCancelled = false;
+            uploadStateValue = UPLOAD_IDLE;
+        } else if (s.completed) {
             if (!s.success) {
                 uploadStateValue = strcmp(s.error, UploadManager::CANCELLED) == 0 ? UPLOAD_IDLE : UPLOAD_FAILED;
                 copy(uploadErrorText, sizeof(uploadErrorText), s.error);

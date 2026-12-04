@@ -4,7 +4,9 @@
 #include "app/preview_canvas.h"
 #include "app/widgets.h"
 #include "services/job_service.h"
+#include "services/file_service.h"
 #include "services/machine_service.h"
+#include "services/outline_service.h"
 #include "services/preview_service.h"
 #include "services/run_follow.h"
 #include "services/run_preview.h"
@@ -23,6 +25,10 @@
 //               or the result
 //
 // With no job chosen or running, one line and a button to the Job tab.
+//
+// An outline check (specs/14-outline.md §3, D111) uses the same screen: "Outline check" on the
+// panel, a confirm that the bit is raised before START, no feed override, the job's Outline view
+// as the preview, and at the end the chosen job's Use this job, run from here.
 
 using namespace Widgets;
 
@@ -53,6 +59,7 @@ lv_obj_t *promptText;
 uint32_t drawnReady = 0;   // PreviewService::readyGeneration() drawn
 uint32_t drawnRun = 0;     // RunFollow::runGeneration() drawn
 bool drawnOnce = false;
+bool drawnOutline = false;  // drawn as an outline check's preview
 
 // Left, without one: the file and the message
 lv_obj_t *textGroup;
@@ -88,9 +95,20 @@ lv_obj_t *feedButtons[3];
 lv_obj_t *continueButton;
 lv_obj_t *pauseButton;
 
+// Start group, for an outline check: the heading and the warning over START (14 §3)
+lv_obj_t *startHeading;
+lv_obj_t *startWarning;
+lv_obj_t *raiseDialog;
+
 // End group
 lv_obj_t *endTitle;
 lv_obj_t *endDetail;
+lv_obj_t *endUseButton;     // an outline check's end: the chosen job's Use this job
+lv_obj_t *endCancelButton;  // its upload's Cancel, in the same place
+lv_obj_t *endAgainButton;
+lv_obj_t *endBackButton;
+lv_obj_t *replaceDialog;
+lv_obj_t *replaceText;
 
 lv_obj_t *group(lv_obj_t *parent, int x, int y, int w, int h) {
     lv_obj_t *g = lv_obj_create(parent);
@@ -132,8 +150,33 @@ void onStart(lv_event_t *) {
         Frame::notice(MachineService::busyReason());
         return;
     }
+    // The outline has no Z moves: the bit is raised by hand, and START asks (D111)
+    if (JobService::runIsOutline()) {
+        showDialog(raiseDialog, true);
+        return;
+    }
     JobService::start();
 }
+void onRaiseConfirmed(lv_event_t *) {
+    showDialog(raiseDialog, false);
+    if (!MachineService::canZero()) {
+        Frame::notice(MachineService::busyReason());
+        return;
+    }
+    JobService::start();
+}
+void onRaiseCancelled(lv_event_t *) { showDialog(raiseDialog, false); }
+// The chosen job's Use this job after an outline check, from Run (14 §3)
+void onEndUse(lv_event_t *) {
+    if (!JobService::choice().set) {
+        Frame::notice("Choose a job first.");
+        return;
+    }
+    JobService::use();
+}
+void onEndCancelUpload(lv_event_t *) { JobService::cancelUse(); }
+void onRunReplace(lv_event_t *) { JobService::replace(true); }
+void onRunKeep(lv_event_t *) { JobService::replace(false); }
 void onPause(lv_event_t *) {
     if (JobService::runState() == JobService::RUN_PAUSED) {
         JobService::resume();
@@ -193,8 +236,9 @@ void onDownloadConfirmed(lv_event_t *) {
 void onDownloadNotNow(lv_event_t *) { showDialog(downloadDialog, false); }
 void onAgain(lv_event_t *) { JobService::again(); }
 void onBackToSetup(lv_event_t *) {
+    bool outline = JobService::runIsOutline();
     JobService::dismiss();
-    Frame::show(Frame::SCREEN_SETUP);
+    Frame::show(outline ? Frame::SCREEN_JOB : Frame::SCREEN_SETUP);
 }
 
 // --- Building ---------------------------------------------------------------------------
@@ -295,6 +339,11 @@ void createStart(lv_obj_t *parent) {
     startGroup = group(parent, PANEL_X, 0, PANEL_W, Frame::CONTENT_HEIGHT);
     lv_obj_t *start = button(startGroup, 0, 96, PANEL_W, 160, LV_SYMBOL_PLAY "  START", FONT_HUGE, onStart);
     setButtonColor(start, UITheme::BTN_PLAY);
+    startHeading = label(startGroup, 0, 4, FONT_MID, UITheme::ACCENT_PRIMARY, "Outline check");
+    startWarning = label(startGroup, 0, 30, FONT_SMALL, UITheme::UI_WARNING,
+                         "No Z moves: raise the bit clear of the work and the clamps first.");
+    lv_obj_set_width(startWarning, PANEL_W);
+    lv_label_set_long_mode(startWarning, LV_LABEL_LONG_WRAP);
 }
 
 // A label right-aligned so its right edge stays at `right`, whatever the text's width
@@ -358,8 +407,30 @@ void createEnd(lv_obj_t *parent) {
     endDetail = label(endGroup, 0, 92, FONT_MID, UITheme::TEXT_LIGHT, "");
     lv_obj_set_width(endDetail, PANEL_W);
     lv_label_set_long_mode(endDetail, LV_LABEL_LONG_WRAP);
-    button(endGroup, 0, 224, PANEL_W, 60, "Run again", FONT_BIG, onAgain);
-    button(endGroup, 0, 292, PANEL_W, 60, "Back to Setup", FONT_BIG, onBackToSetup);
+    endUseButton = button(endGroup, 0, 156, PANEL_W, 60, "Use this job  " LV_SYMBOL_RIGHT, FONT_BIG, onEndUse);
+    setButtonColor(endUseButton, UITheme::BTN_PLAY);
+    endCancelButton = button(endGroup, 0, 156, PANEL_W, 60, "Cancel", FONT_BIG, onEndCancelUpload);
+    endAgainButton = button(endGroup, 0, 224, PANEL_W, 60, "Run again", FONT_BIG, onAgain);
+    endBackButton = button(endGroup, 0, 292, PANEL_W, 60, "Back to Setup", FONT_BIG, onBackToSetup);
+}
+
+void createOutlineDialogs(lv_obj_t *parent) {
+    raiseDialog = dialog(parent, 520, 216);
+    lv_obj_t *text = label(raiseDialog, 16, 16, FONT_MID, UITheme::TEXT_LIGHT,
+                           "Is the bit raised?\n\nThe outline check moves in X and Y only, at the machine's rapid "
+                           "rate, at the height the bit is now.");
+    lv_obj_set_width(text, 488);
+    lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
+    button(raiseDialog, 16, 144, 236, 56, "Cancel", FONT_BIG, onRaiseCancelled);
+    lv_obj_t *go = button(raiseDialog, 268, 144, 236, 56, LV_SYMBOL_PLAY "  Start outline", FONT_BIG, onRaiseConfirmed);
+    setButtonColor(go, UITheme::BTN_PLAY);
+
+    replaceDialog = dialog(parent, 520, 216);
+    replaceText = label(replaceDialog, 16, 16, FONT_MID, UITheme::TEXT_LIGHT, "");
+    lv_obj_set_width(replaceText, 488);
+    lv_label_set_long_mode(replaceText, LV_LABEL_LONG_WRAP);
+    button(replaceDialog, 16, 144, 236, 56, "Replace", FONT_BIG, onRunReplace);
+    button(replaceDialog, 268, 144, 236, 56, "Cancel", FONT_BIG, onRunKeep);
 }
 
 // --- Updating -----------------------------------------------------------------------------
@@ -368,13 +439,18 @@ void updateRunGroup(JobService::RunState state, bool online) {
     const FluidNCStatus &s = MachineService::status();
     char text[96];
 
+    bool outline = JobService::runIsOutline();
     int ops = PreviewService::summary().ops, op = RunFollow::op();
-    if (ops > 0 && op > 0) {
+    if (outline) {
+        snprintf(text, sizeof(text), "Outline check");
+    } else if (ops > 0 && op > 0) {
         snprintf(text, sizeof(text), "op %d of %d", op, ops);
     } else {
         text[0] = '\0';
     }
     setText(opLabel, text);
+    setTextColor(opLabel, outline ? UITheme::ACCENT_PRIMARY : UITheme::TEXT_MEDIUM);
+    lv_obj_set_width(opLabel, outline ? PANEL_W : PANEL_W - OP_LEFT_W);
     // To the end of the op's last move; hidden between operations (D100)
     uint32_t opLeft = ops > 0 && op > 0 ? RunFollow::opLeftMs() : 0;
     if (opLeft) {
@@ -409,7 +485,8 @@ void updateRunGroup(JobService::RunState state, bool online) {
     setText(feedRateLabel, text);
 
     bool prompt = state == JobService::RUN_PROMPT;
-    show(overrideGroup, !prompt);
+    // No feed override for an outline check: its moves are rapids (14 §3)
+    show(overrideGroup, !prompt && !outline);
     show(continueButton, prompt);
     setEnabled(continueButton, online);
 
@@ -429,7 +506,10 @@ void updateEndGroup(JobService::RunState state) {
     char text[200];
     char total[16];
     bool finished = state == JobService::RUN_FINISHED;
-    setText(endTitle, finished ? "Finished" : "Stopped");
+    bool outline = JobService::runIsOutline();
+    setText(endTitle, finished ? (outline ? "Outline done" : "Finished") : "Stopped");
+    // "Outline done" in the smaller heading, to fit the panel
+    lv_obj_set_style_text_font(endTitle, outline ? FONT_LARGE : FONT_HUGE, 0);
     setTextColor(endTitle, finished ? UITheme::STATE_IDLE : UITheme::STATE_ALARM);
     formatDuration(total, sizeof(total), JobService::elapsedMs());
     if (finished) {
@@ -437,24 +517,60 @@ void updateEndGroup(JobService::RunState state) {
     } else {
         snprintf(text, sizeof(text), "%s\nAfter %s", JobService::endText(), total);
     }
+
+    // After an outline check: the chosen job's Use this job, its upload shown here (14 §3, D111)
+    JobService::Prep prep = outline ? JobService::prep() : JobService::PREP_IDLE;
+    bool uploading = prep == JobService::PREP_UPLOADING;
+    if (uploading) {
+        uint32_t total = FileService::uploadTotal(), sent = FileService::uploadSent();
+        snprintf(text, sizeof(text), "Uploading %s: %d%%", JobService::choice().name,
+                 total ? (int)((uint64_t)sent * 100 / total) : 0);
+    } else if (prep == JobService::PREP_FAILED) {
+        snprintf(text, sizeof(text), "%s", JobService::prepError());
+    }
     setText(endDetail, text);
+    show(endUseButton, outline && !uploading);
+    show(endCancelButton, outline && uploading);
+    setEnabled(endUseButton, MachineService::online() && prep != JobService::PREP_CONFIRM_REPLACE);
+    setText(lv_obj_get_child(endAgainButton, 0), outline ? "Run outline again" : "Run again");
+    setText(lv_obj_get_child(endBackButton, 0), outline ? "Back to Job" : "Back to Setup");
+    setEnabled(endAgainButton, !uploading);
+    setEnabled(endBackButton, !uploading);
+
+    bool confirming = prep == JobService::PREP_CONFIRM_REPLACE;
+    bool shown = !lv_obj_has_flag(lv_obj_get_parent(replaceDialog), LV_OBJ_FLAG_HIDDEN);
+    if (confirming && !shown) {
+        snprintf(text, sizeof(text), "%s is already on the controller, in %s. Replace it?", JobService::choice().name,
+                 FileService::UPLOAD_FOLDER + 3);
+        setText(replaceText, text);
+        showDialog(replaceDialog, true);
+    } else if (!confirming && shown) {
+        showDialog(replaceDialog, false);
+    }
 }
 
 // The preview of the running job, when there is one: true when it is shown
 bool updatePreview(JobService::RunState state, bool online) {
-    bool shown = canvasOk && RunFollow::following();
+    // An outline check: the chosen job's Outline view, without the cut layer (14 §3)
+    gcode::OutlineResult loops;
+    bool outline = canvasOk && JobService::runIsOutline() && PreviewService::segments() &&
+                   PreviewService::outlineLoops(loops) == gcode::Status::Ok && !loops.empty;
+    bool shown = canvasOk && (RunFollow::following() || outline);
     show(previewGroup, shown);
     show(textGroup, !shown);
     if (!shown) {
         drawnOnce = false;
         return false;
     }
-    if (!drawnOnce || PreviewService::readyGeneration() != drawnReady || RunFollow::runGeneration() != drawnRun) {
+    if (!drawnOnce || PreviewService::readyGeneration() != drawnReady || RunFollow::runGeneration() != drawnRun ||
+        outline != drawnOutline) {
         drawnOnce = true;
         drawnReady = PreviewService::readyGeneration();
         drawnRun = RunFollow::runGeneration();
-        canvas.restart(RunFollow::doneRecord());
-    } else {
+        drawnOutline = outline;
+        canvas.setOutline(outline);
+        canvas.restart(outline ? 0 : RunFollow::doneRecord());
+    } else if (!outline) {
         canvas.setDone(RunFollow::doneRecord());
     }
     const FluidNCStatus &s = MachineService::status();
@@ -478,6 +594,7 @@ void RunScreen::create(lv_obj_t *parent) {
     createRun(jobGroup);
     createEnd(jobGroup);
     createDownloadDialog(parent);
+    createOutlineDialogs(parent);
     update();  // one panel shown from the start
 }
 
@@ -494,6 +611,14 @@ void RunScreen::update() {
     show(startGroup, ready);
     show(runGroup, JobService::active());
     show(endGroup, ended);
+    show(startHeading, JobService::runIsOutline());
+    show(startWarning, JobService::runIsOutline());
+    if (!ready) {
+        lv_obj_t *layer = lv_obj_get_parent(raiseDialog);
+        if (!lv_obj_has_flag(layer, LV_OBJ_FLAG_HIDDEN)) showDialog(raiseDialog, false);
+    }
+    // The chosen job made ready from an outline check's end (14 §3): its start panel is shown
+    if (JobService::prep() == JobService::PREP_READY && Frame::current() == Frame::SCREEN_RUN) JobService::prepTaken();
 
     // Left: the file, then the prompt or the current message
     char text[FileService::PATH_LEN + 32];
@@ -514,6 +639,8 @@ void RunScreen::update() {
         setText(leftMessage, JobService::promptText());
     } else if (JobService::active() && online) {
         setText(leftMessage, MachineService::message());
+    } else if (ready && JobService::runIsOutline()) {
+        setText(leftMessage, "Outline check. Raise the bit first; nothing moves until START.");
     } else if (ready) {
         setText(leftMessage, "Ready. Nothing moves until START.");
     } else {

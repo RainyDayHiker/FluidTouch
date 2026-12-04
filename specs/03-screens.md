@@ -123,7 +123,7 @@ previews that file, transforms it, and hands it to Run (D48).
 | Control | Behaviour |
 |---------|-----------|
 | File line | Name, size, card and folder of the chosen file. With none chosen: "No job chosen. Tap to choose a file." Tapping it, or Change, opens the picker |
-| Use this job | A file on the controller's SD: chosen, and Run opens on its start panel. A file on the display SD: uploaded first to `/sd/fluidtouch/uploads/` (D53) with a progress bar and Cancel; a file of that name already there is overwritten after a confirm ([05 §5](05-file-workflow.md#5-on-the-controller)); the upload counts once the controller lists it at the right size (S6); then Run's start panel. Greyed out while a job runs (S3) |
+| Use this job | A file on the controller's SD: chosen, and Run opens on its start panel. A file on the display SD: uploaded first to `/sd/fluidtouch/uploads/` (D53) with a progress bar and Cancel (which ends it at any point, D112); a file of that name already there is overwritten after a confirm ([05 §5](05-file-workflow.md#5-on-the-controller)); the upload counts once the controller lists it at the right size (S6); then Run's start panel. Greyed out while a job runs (S3) |
 | Preview (M5) | Top view. Cuts coloured by depth, rapids thin and dim, stock box, job zero, probe point. Double tap = zoom in at that point; drag (zoomed in) = move; Fit (its corner) = whole job ([11 §4](11-preview.md#4-the-job-preview)). Without a picture it says why, or shows the download and analysis with a bar and Cancel |
 | Info line (M5) | Left of Use this job (D83): extents, Z range, tools, operation count, time estimate (D80, with allowances for probes, homing and prompts: D101, D102); the preview's own warnings on the line under it (P3, D82; the transform report's come in M6) ([11 §5](11-preview.md#5-the-info-line-and-the-time-estimate)) |
 | Rot L / Rot R (M6) | Rotate 90 CCW / CW per CNC-Tools spec 06 ([13](13-transforms.md)) |
@@ -131,8 +131,8 @@ previews that file, transforms it, and hands it to Run (D48).
 | Move (later, D70) | Enter X and Y shift in mm. Preview shows the result against the stock box. Comes once Move is a G-code Editor feature with a device contract |
 | Blocked (M6) | If a transform can't be done faithfully: a list of line numbers, line texts and reasons; nothing changes. Warnings only: the same list to confirm, once per job (D108, [13 §3](13-transforms.md#3-the-dialogs)) |
 | Undo (M6) | Steps back one transform, down to the original, at most 8 steps; no Redo (each step is a file in the working folder, D108) |
-| Outline (M7) | Switches the preview to the outline: outer edge of the cut, one loop per separate part. Shows "Run outline" in place of "Use this job" |
-| Run outline (M7) | Uploads the generated outline file and opens Run's start panel for it, marked as an outline check: rapids only, no Z, raise the bit first. After it finishes, the real job is still selected |
+| Outline (M7) | Toggles the preview to the job dimmed with the outline over it: outer edge of the cut, one loop per separate part. Shows "Run outline" in place of "Use this job" ([14 §1](14-outline.md#1-the-outline-view-d110), D110) |
+| Run outline (M7) | Uploads the generated outline file (replacing an older one without asking) and opens Run's start panel for it, marked as an outline check: rapids only, no Z, raise the bit first (START asks). After it finishes, the real job is still selected, and Run offers its Use this job ([14 §2, §3](14-outline.md#2-run-outline-d110-d111), D111) |
 
 With transforms (M6), "Use this job" uploads the current step under a name for the net
 result of the steps (`name.r90.gcode`, `name.fh.gcode`, `name.r90.fh.gcode`; [13 §4](13-transforms.md#4-steps-undo-and-the-name);
@@ -211,7 +211,7 @@ Notes:
 
 - The current operation text is in the status bar. FluidNC sends a message when it reads the line, up to 50 s before the tool gets there (S3); with a preview of the job the status bar shows the file's message at the tool's line instead (D65, D92). "op N of M" is the operation the tool is in, from the file's operation list (D92). Beside it, "~3:12 left": the operation's time left, to the end of its last move, counted as Run's time left is (the plan x the correction factor, the overrides applied, counting down, stopped at a prompt or a pause; [11 §7](11-preview.md#7-time-left)). Hidden between operations (a tool change) and whenever Run's time left isn't from the plan (D100).
 - The router is switched by hand; the display does not show spindle speed or spindle override.
-- An outline check uses the same screen, with a banner "Outline check" and no feed override.
+- An outline check uses the same screen, with a banner "Outline check", no feed override, a confirm that the bit is raised before START, and Use this job for the real job when it ends ([14 §3](14-outline.md#3-on-run), D111).
 - Until the preview exists (M5), the preview area shows the file name and the current
   FluidNC message in large type (D51).
 - Time left: "~1:35" = running time x (100 - percent) / percent, from the controller's

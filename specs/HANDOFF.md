@@ -1,8 +1,28 @@
-# Handoff — state as of 2026-11-27 (M5 done; the splash and terminal merged)
+# Handoff — state as of 2026-12-03 (M7 done and merged)
 
 Sections 1 and 2 are rewritten at the end of each working session.
 
-## 0. Pick up here (2026-11-27)
+## 0. Pick up here (2026-12-03)
+
+**M7 (outline check, [14](14-outline.md), D110 to D113) is done (2026-12-03):** checked in
+the simulator (14 §7) and on the device by Jeffrey, all good. Merged into `lrt/main` and tagged
+`lrt-m7`. Found and fixed on the way: an upload's Cancel after the last byte left Run outline
+greyed out (D112, simulator); the operation's time left showed "~0:01" through a tool change
+instead of hiding (D113, from the device).
+
+**Still to see on the device:** D113, the time beside "op N of M" gone while a tool change's
+prompt waits and back for the next operation (checked in the simulator only).
+
+**Next:** M8, New jobs, starting with New Surfacing Job ([10](10-new-jobs.md), D78, D107;
+library 0.7.0-build.116 already passes on the device). Branch `lrt/m8-...` from `lrt/main`;
+review the screen's control list with Jeffrey before building it. Then M10 (battery gauge,
+[12](12-battery.md)) once Jeffrey has fitted it and run its hardware check (12 §6); M9 (inbox,
+starting with spike S5). The temporary machine picker (D57) goes at the end of development.
+
+**Still open (not blocking):** the display SD's write errors (errno 5 on the first download
+after boot, D86 retries it): watch whether they show up again.
+
+## 0a. M5 notes (2026-11-27, kept for reference)
 
 **M5 is done (2026-11-27).** Every part is merged into `lrt/main`: 5a to 5c, D98 to D103,
 and the boot splash with the version from git (D104) and Settings > Tools > Terminal (D105)
@@ -10,8 +30,8 @@ from `lrt/m5f-splash-terminal`. Jeffrey's device checks on 2026-11-27 closed the
 D100 (the operation's time left, hidden at a tool change), D101 and D102 (Run's time left
 steady after the first probe; the Job screen's time with the allowances), D104 and D105.
 D99's restart at a prompt shows "Another interface is busy" instead of the prompt's text,
-with Continue working; kept as is (D106). Open: tag the build in use `lrt-m5` (and push the
-tag) so the splash and About show `lrt-m5` rather than `lrt-m2+N`.
+with Continue working; kept as is (D106). Tags `lrt-m5` and `lrt-m6` (2026-11-30, the merge
+of `lrt/m6-transforms`) are pushed.
 
 `lrt/m5c-run` (5c, D89 to D94, D98 to D100) is merged into `lrt/main` (2026-11-27). 5c ran on
 the device on 2026-11-26 (Jeffrey, the Third Wheel job from the Controller SD, unmodified);
@@ -126,9 +146,28 @@ title; the bar going back once during the check), simulator checked. Open:
   the factor starts learning (CORRECT_AFTER_S, 2 min) and moves from 1.00 to 1.03, then counts
   down. It moves toward the truth (it started 2.3 min short, the estimate being 3% short), so
   it is D91 working, not a fault; nothing changed. The rotation doesn't affect the following.
-- D100's operation time hidden at a tool change: not looked at on the device.
+- D100's operation time at a tool change: on the device (2026-12-03, Jeffrey) it showed
+  "~0:01" instead of hiding (the M0 has no move, so the match stayed on the operation's last
+  move). Fixed as D113 (hidden at a prompt and once spent); checked in the simulator (hidden at
+  the escape wheel's tool change prompt), not yet on the device.
 - D102 confirmed again: the Job screen's time was within a few minutes on an 80 min job. Then M7, M8; M10 (the battery gauge) once Jeffrey has fitted it and run
-its hardware check; M9 (inbox, starting with spike S5). The rest of this section and
+its hardware check; M9 (inbox, starting with spike S5).
+
+**M7 (outline) started 2026-11-30** on `lrt/m7-outline`: spec [14](14-outline.md) drafted
+with D110 (the Outline view over the dimmed job, Run outline replacing an older outline file
+without asking) and D111 (the bit raised by hand with a confirm before START; Use this job on
+Run's panel when the outline ends). **Built and checked in the simulator** (14 §7): the
+outline files of both reference jobs equal the editor's byte for byte, the view, the blocked
+list, the warnings confirm, Run outline, the run and Use this job from Run's end. Not run on
+the device yet. **2026-12-01:** the simulator gaps closed (14 §7): a Controller SD job's
+outline, the outline file replaced without asking, the replace confirm on Run, Cancel during
+the uploads. That last one found a bug, fixed as D112 (a Cancel after the last byte left the
+upload "done" and Run outline greyed out until a restart). **On the device (2026-12-03,
+Jeffrey): all good** — the Outline view, Run outline with the confirm and the trace, the run's
+panel, the end panel's three buttons with Use this job running the job, Cancel during an
+upload. Next: merge into `lrt/main`, tag `lrt-m7`.
+Also fixed on this branch: the Job screen's file line and warnings line wrapped
+onto a second line instead of ending in "..." (seen in M6 with a long net name). The rest of this section and
 §2 are the history up to M5, kept for reference.
 
 Git: `main` (equal to `upstream/main`) and `lrt/main`, locally and on the fork, in sync.

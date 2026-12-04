@@ -6,6 +6,7 @@
 #include "services/file_service.h"
 #include "services/job_service.h"
 #include "services/machine_service.h"
+#include "services/outline_service.h"
 #include "services/preview_service.h"
 #include "services/transform_service.h"
 #include "ui/ui_theme.h"
@@ -19,6 +20,7 @@
 //   y  80..284  the preview (specs/11-preview.md §4), x 8..648: the job drawn, with Fit in its
 //               corner; or the download, analysis or transform with their bar, the upload, or
 //               why there is none. Right of it, x 656..792, the transforms' strip (13 §1, D109)
+//               with Outline in its sixth place (14 §1, D110)
 //   y 296..352  the info line and warnings (§5), Use this job
 //
 // The picker and the transform's report cover the whole content area while open.
@@ -49,7 +51,8 @@ lv_obj_t *useButton;
 const int AREA_X = 8, AREA_Y = 80, AREA_W = 640, AREA_H = 204;
 // The transforms' strip (specs/13-transforms.md §1): two columns of three
 const int STRIP_X = 656, STRIP_W = 64, STRIP_H = 64, STRIP_GAP = 8, STRIP_ROW = 70;
-lv_obj_t *rotLButton, *rotRButton, *flipHButton, *flipVButton, *undoButton;
+lv_obj_t *rotLButton, *rotRButton, *flipHButton, *flipVButton, *undoButton, *outlineButton;
+bool drawnOutline = false;  // the canvas was last drawn with the Outline view
 // The report (13 §3)
 lv_obj_t *reportDialog;
 lv_obj_t *reportTitle;
@@ -59,6 +62,7 @@ lv_obj_t *reportClose;   // Blocked: Close
 lv_obj_t *reportCancel;  // Warnings: Cancel and Continue / Flip only
 lv_obj_t *reportGo;
 uint32_t shownReport = 0;
+bool reportOutline = false;  // the dialog shows the outline's report (14 §1), not a transform's
 lv_obj_t *previewFrame;
 PreviewCanvas previewCanvas;
 bool canvasOk = false;
@@ -266,10 +270,27 @@ void onUseClicked(lv_event_t *) {
         Frame::notice("Not while a job runs.");
         return;
     }
+    if (OutlineService::on()) {
+        // Run outline (14 §2)
+        const char *why = OutlineService::runReason();
+        if (why) {
+            Frame::notice(why);
+            return;
+        }
+        OutlineService::run();
+        return;
+    }
     JobService::use();
 }
 
-void onCancelUpload(lv_event_t *) { JobService::cancelUse(); }
+void onCancelUpload(lv_event_t *) {
+    OutlineService::State os = OutlineService::state();
+    if (os == OutlineService::WRITING || os == OutlineService::UPLOADING) {
+        OutlineService::cancel();
+    } else {
+        JobService::cancelUse();
+    }
+}
 void onCancelPreview(lv_event_t *) {
     if (TransformService::state() != TransformService::IDLE) {
         TransformService::cancel();
@@ -301,8 +322,69 @@ void onUndoClicked(lv_event_t *) {
     TransformService::undo();
 }
 
-void onReportGo(lv_event_t *) { TransformService::proceed(); }
-void onReportClose(lv_event_t *) { TransformService::discard(); }
+void onReportGo(lv_event_t *) {
+    if (reportOutline) {
+        OutlineService::proceed();
+    } else {
+        TransformService::proceed();
+    }
+}
+
+void onReportClose(lv_event_t *) {
+    if (reportOutline) {
+        OutlineService::discard();
+    } else {
+        TransformService::discard();
+    }
+}
+
+void onOutlineClicked(lv_event_t *) {
+    if (!OutlineService::on()) {
+        const char *why = OutlineService::busyReason();
+        if (why) {
+            Frame::notice(why);
+            return;
+        }
+    }
+    OutlineService::toggle();
+}
+
+// The rows of the report's table, from the transform's report or the outline's
+void fillRows(int n, const TransformService::Item &(*itemAt)(int), uint32_t more) {
+    char text[64];
+    lv_table_set_row_count(reportTable, (uint32_t)(n + 1 + (more ? 1 : 0)));
+    lv_table_set_cell_value(reportTable, 0, 0, "Line");
+    lv_table_set_cell_value(reportTable, 0, 1, "Code");
+    lv_table_set_cell_value(reportTable, 0, 2, "Reason");
+    for (int i = 0; i < n; i++) {
+        const TransformService::Item &it = itemAt(i);
+        char line[16];
+        snprintf(line, sizeof(line), "%lu", (unsigned long)it.line);
+        lv_table_set_cell_value(reportTable, i + 1, 0, line);
+        lv_table_set_cell_value(reportTable, i + 1, 1, it.code);
+        lv_table_set_cell_value(reportTable, i + 1, 2, it.reason);
+    }
+    if (more) {
+        snprintf(text, sizeof(text), "and %lu more\xE2\x80\xA6", (unsigned long)more);
+        lv_table_set_cell_value(reportTable, n + 1, 0, "");
+        lv_table_set_cell_value(reportTable, n + 1, 1, "");
+        lv_table_set_cell_value(reportTable, n + 1, 2, text);
+    }
+    lv_obj_scroll_to_y(reportTable, 0, LV_ANIM_OFF);
+}
+
+// "Can't make an outline check" and its list, or the confirm (14 §1)
+void fillOutlineReport() {
+    bool blocked = OutlineService::state() == OutlineService::BLOCKED;
+    setText(reportTitle, blocked ? "Can't make an outline check" : "Outline check: please confirm");
+    setText(reportText, blocked ? "The file contains G-code that would put the outline in the wrong place:"
+                                : "The outline may not match the cut:");
+    fillRows(OutlineService::itemCount(), OutlineService::item, 0);
+    show(reportClose, blocked);
+    show(reportCancel, !blocked);
+    show(reportGo, !blocked);
+    lv_label_set_text(lv_obj_get_child(reportGo, 0), "Show outline");
+}
 
 // "Can't rotate this file" and its list, or the confirm (13 §3)
 void fillReport() {
@@ -323,28 +405,7 @@ void fillReport() {
                                              : "The result is right only if these assumptions hold:");
     }
     setText(reportText, text);
-
-    int n = TransformService::itemCount();
-    uint32_t more = TransformService::omitted();
-    lv_table_set_row_count(reportTable, (uint32_t)(n + 1 + (more ? 1 : 0)));
-    lv_table_set_cell_value(reportTable, 0, 0, "Line");
-    lv_table_set_cell_value(reportTable, 0, 1, "Code");
-    lv_table_set_cell_value(reportTable, 0, 2, "Reason");
-    for (int i = 0; i < n; i++) {
-        const TransformService::Item &it = TransformService::item(i);
-        char line[16];
-        snprintf(line, sizeof(line), "%lu", (unsigned long)it.line);
-        lv_table_set_cell_value(reportTable, i + 1, 0, line);
-        lv_table_set_cell_value(reportTable, i + 1, 1, it.code);
-        lv_table_set_cell_value(reportTable, i + 1, 2, it.reason);
-    }
-    if (more) {
-        snprintf(text, sizeof(text), "and %lu more\xE2\x80\xA6", (unsigned long)more);
-        lv_table_set_cell_value(reportTable, n + 1, 0, "");
-        lv_table_set_cell_value(reportTable, n + 1, 1, "");
-        lv_table_set_cell_value(reportTable, n + 1, 2, text);
-    }
-    lv_obj_scroll_to_y(reportTable, 0, LV_ANIM_OFF);
+    fillRows(TransformService::itemCount(), TransformService::item, TransformService::omitted());
     show(reportClose, blocked);
     show(reportCancel, !blocked);
     show(reportGo, !blocked);
@@ -353,10 +414,19 @@ void fillReport() {
 
 void updateTransforms() {
     TransformService::State st = TransformService::state();
-    bool report = st == TransformService::BLOCKED || st == TransformService::CONFIRM;
-    if (report && TransformService::reportGeneration() != shownReport) {
-        shownReport = TransformService::reportGeneration();
-        fillReport();
+    OutlineService::State os = OutlineService::state();
+    bool outlineReport = os == OutlineService::BLOCKED || os == OutlineService::CONFIRM;
+    bool report = outlineReport || st == TransformService::BLOCKED || st == TransformService::CONFIRM;
+    // Each report's generation in its own half, so a new one of either fills the dialog
+    uint32_t gen = outlineReport ? 0x80000000u | OutlineService::reportGeneration() : TransformService::reportGeneration();
+    if (report && gen != shownReport) {
+        shownReport = gen;
+        reportOutline = outlineReport;
+        if (outlineReport) {
+            fillOutlineReport();
+        } else {
+            fillReport();
+        }
     }
     bool shown = !lv_obj_has_flag(lv_obj_get_parent(reportDialog), LV_OBJ_FLAG_HIDDEN);
     if (report != shown) showDialog(reportDialog, report);
@@ -365,6 +435,10 @@ void updateTransforms() {
     bool job = MachineService::jobActive() || JobService::active();
     for (lv_obj_t *b : {rotLButton, rotRButton, flipHButton, flipVButton}) setEnabled(b, !job);
     setEnabled(undoButton, !job && TransformService::undoable());
+    // Outline works during a job too (14 §1); lit while on
+    setButtonColor(outlineButton, OutlineService::on() ? UITheme::ACCENT_PRIMARY : UITheme::BG_BUTTON);
+    const char *notice = OutlineService::takeNotice();
+    if (notice) Frame::notice(notice);
 }
 void onRetryPreview(lv_event_t *) { PreviewService::retry(); }
 void onReplace(lv_event_t *) { JobService::replace(true); }
@@ -487,9 +561,18 @@ void updatePreview(bool chosen, bool uploading) {
     bool picture = ready && r.hasJob && canvasOk;
     if (picture && PreviewService::readyGeneration() != drawnGeneration) {
         drawnGeneration = PreviewService::readyGeneration();
+        drawnOutline = OutlineService::on();
+        previewCanvas.setOutline(drawnOutline);
         previewCanvas.fit();
         previewCanvas.draw();
         Serial.printf("JobScreen: preview drawn in %lu ms\n", (unsigned long)previewCanvas.lastDrawMs());
+    } else if (picture && OutlineService::on() != drawnOutline) {
+        // The Outline view on or off: the same view, drawn again (14 §1)
+        drawnOutline = OutlineService::on();
+        previewCanvas.setOutline(drawnOutline);
+        previewCanvas.draw();
+        Serial.printf("JobScreen: outline %s, drawn in %lu ms\n", drawnOutline ? "on" : "off",
+                      (unsigned long)previewCanvas.lastDrawMs());
     }
     if (canvasOk) show(previewCanvas.object(), picture && !uploading && !running);
     show(fitButton, picture && !uploading && !running);
@@ -531,7 +614,8 @@ void updatePreview(bool chosen, bool uploading) {
     // The info line beside Use, with the last transform's summary and the preview's warnings
     // under it (13 §1, D108)
     char info[160] = "", warn[400] = "";
-    const char *tline = chosen ? TransformService::line() : "";
+    // With Outline on, its summary takes the transform's place (14 §1)
+    const char *tline = !chosen ? "" : OutlineService::on() ? OutlineService::summary() : TransformService::line();
     snprintf(warn, sizeof(warn), "%s", tline);
     if (s == PreviewService::READY) {
         formatInfo(info, sizeof(info), r);
@@ -544,7 +628,7 @@ void updatePreview(bool chosen, bool uploading) {
     }
     setText(infoLine, info);
     setText(warnLine, warn);
-    setTextColor(warnLine, chosen && TransformService::lineIsError() ? UITheme::STATE_ALARM
+    setTextColor(warnLine, chosen && !OutlineService::on() && TransformService::lineIsError() ? UITheme::STATE_ALARM
                            : tline[0]                                 ? UITheme::TEXT_MEDIUM
                                                                       : UITheme::UI_WARNING);
 }
@@ -564,7 +648,7 @@ void createFileLine(lv_obj_t *parent) {
     fileDetail = lv_label_create(fileLine);
     lv_obj_set_style_text_font(fileDetail, FONT_SMALL, 0);
     lv_obj_set_style_text_color(fileDetail, UITheme::TEXT_MEDIUM, 0);
-    lv_obj_set_width(fileDetail, 600);
+    lv_obj_set_size(fileDetail, 600, 20);  // one line, cut with "..."
     lv_label_set_long_mode(fileDetail, LV_LABEL_LONG_DOT);
     lv_obj_set_pos(fileDetail, 44, 34);
     lv_obj_t *change = lv_label_create(fileLine);
@@ -601,8 +685,9 @@ void createBody(lv_obj_t *parent) {
     infoLine = label(parent, 8, 300, FONT_MID, UITheme::TEXT_LIGHT, "");
     warnLine = label(parent, 8, 328, FONT_SMALL, UITheme::UI_WARNING, "");
     bodyError = label(parent, 8, 328, FONT_SMALL, UITheme::STATE_ALARM, "");
+    // One line each, cut with "..." (a label cuts only at a fixed height)
     for (lv_obj_t *l : {infoLine, warnLine, bodyError}) {
-        lv_obj_set_width(l, 492);
+        lv_obj_set_size(l, 492, l == infoLine ? 24 : l == warnLine ? 20 : LV_SIZE_CONTENT);  // an error may wrap
         lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
     }
 
@@ -664,6 +749,7 @@ void createBody(lv_obj_t *parent) {
     flipVButton = button(parent, x1, AREA_Y + STRIP_ROW, STRIP_W, STRIP_H, "Flip V", FONT_SMALL, onTransformClicked,
                          (void *)(intptr_t)TransformService::FLIP_V);
     undoButton = button(parent, x0, AREA_Y + 2 * STRIP_ROW, STRIP_W, STRIP_H, "Undo", FONT_SMALL, onUndoClicked);
+    outlineButton = button(parent, x1, AREA_Y + 2 * STRIP_ROW, STRIP_W, STRIP_H, "Outline", FONT_SMALL, onOutlineClicked);
 }
 
 void createPicker(lv_obj_t *parent) {
@@ -778,10 +864,23 @@ void JobScreen::update() {
         setText(fileDetail, "Tap to choose a file.");
     }
 
+    // Run outline: its file written and uploaded, then Run (14 §2)
+    if (OutlineService::takeReady()) {
+        Frame::show(Frame::SCREEN_RUN);
+        return;
+    }
+    OutlineService::State outlineState = OutlineService::state();
+    bool outlineBusy = outlineState == OutlineService::WRITING || outlineState == OutlineService::UPLOADING;
+
     // Use this job, and the upload it may start
     JobService::Prep prep = JobService::prep();
-    bool uploading = prep == JobService::PREP_UPLOADING;
-    if (uploading) {
+    bool uploading = prep == JobService::PREP_UPLOADING || outlineBusy;
+    if (outlineBusy) {
+        setText(uploadText, outlineState == OutlineService::WRITING ? "Writing the outline check..."
+                                                                     : "Uploading the outline check to the controller...");
+        lv_bar_set_value(uploadBar, (int32_t)(OutlineService::progress() * 1000), LV_ANIM_OFF);
+        lv_obj_clear_flag(uploadGroup, LV_OBJ_FLAG_HIDDEN);
+    } else if (uploading) {
         uint32_t total = FileService::uploadTotal();
         uint32_t sent = FileService::uploadSent();
         const char *what = FileService::uploadState() == FileService::UPLOAD_CHECKING    ? "Checking the controller..."
@@ -805,8 +904,9 @@ void JobScreen::update() {
         showDialog(replaceDialog, false);
     }
 
-    bool prepFailed = prep == JobService::PREP_FAILED;
-    setText(bodyError, prepFailed ? JobService::prepError() : "");
+    bool outlineFailed = outlineState == OutlineService::FAILED;
+    bool prepFailed = prep == JobService::PREP_FAILED || outlineFailed;
+    setText(bodyError, outlineFailed ? OutlineService::error() : prepFailed ? JobService::prepError() : "");
     show(warnLine, !prepFailed);
 
     if (prep == JobService::PREP_READY) {
@@ -817,7 +917,14 @@ void JobScreen::update() {
 
     bool idle = TransformService::state() == TransformService::IDLE;
     bool canUse = c.set && MachineService::online() && !MachineService::jobActive() && !uploading && !confirming && idle;
-    setEnabled(useButton, canUse);
+    // With Outline on, Use this job is Run outline (14 §1)
+    static bool useIsOutline = false;
+    if (OutlineService::on() != useIsOutline) {
+        useIsOutline = OutlineService::on();
+        lv_label_set_text(lv_obj_get_child(useButton, 0),
+                          useIsOutline ? "Run outline  " LV_SYMBOL_RIGHT : "Use this job  " LV_SYMBOL_RIGHT);
+    }
+    setEnabled(useButton, canUse && (!useIsOutline || !OutlineService::runReason()));
     setEnabled(fileLine, !uploading && !confirming);
     updateTransforms();
 

@@ -272,8 +272,10 @@ the end of the current operation's last move (found once per operation, reading 
 match until a later operation starts; again with a new estimate). The plan from the match to
 there over the overrides, x the same factor, counted down from the match, not below the plan
 after the matched move. Not smoothed (it is short, and a jump is at most the error of one
-report). Hidden between operations (the matched line in none) and without a planned time
-left. CenterWheel replayed (`replay.sh`): within 0.7 min of the truth for every operation,
+report). Hidden between operations (the matched line in none), while the job waits at a
+prompt, once the operation's time is spent (under a second), and without a planned time left
+(D113: a tool change's M0 has no move, so the match stays on the operation's last move and the
+count would otherwise sit at "~0:01"). CenterWheel replayed (`replay.sh`): within 0.7 min of the truth for every operation,
 one minute in and halfway.
 
 The usual alternatives, compared 2026-11-23: extrapolating from percent (D51, D90: noisy,
