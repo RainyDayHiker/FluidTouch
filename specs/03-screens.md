@@ -156,7 +156,7 @@ Opens over the screen's content (800 x 360); the status bar stays visible.
 
 | Control | Behaviour |
 |---------|-----------|
-| Card | Controller SD (`$Files/ListGcode`, which lists G-code files and folders) or Display SD (files ending in `.gcode`, `.gc`, `.nc`, `.ngc`, `.tap`, and folders). **New job** (M8): the generators, each opening its form, greyed out while a job runs or with no display SD ([10](10-new-jobs.md)); the picker never opens on it (D114). An inbox source comes in M9 |
+| Card | Controller SD (`$Files/ListGcode`, which lists G-code files and folders) or Display SD (files ending in `.gcode`, `.gc`, `.nc`, `.ngc`, `.tap`, and folders). **New job** (M8): the generators, each opening its form, greyed out while a job runs or with no display SD ([10](10-new-jobs.md)); the picker reopens on it when it was used last (D114). An inbox source comes in M9 |
 | List | Folders first, then files, each by name A to Z (D49). Tap a folder to open it; tap a file to choose it and close the picker. Opens in the folder last used, for the session |
 | Up / Close | Parent folder / back to Job without changing the choice |
 | Delete (trash) | Asks "Delete <name> from <card>?" with Delete and Cancel (D50), then deletes and refreshes the list. Controller: `$SD/Delete=<path>`. Not offered while a job runs (S3) |

@@ -63,7 +63,7 @@ and Display SD:
 
 - One row per generator: its title ("New Surfacing Job") and its description (up to two lines),
   both from the library. A tap opens its form (§4) over the picker.
-- The picker never opens on New job: it opens on the card last used of the two SD cards (D114).
+- The picker reopens on what was used last: New job, or an SD card and its folder (D114).
 - **Greyed out while a job runs or is held** (S3: making a job is a file action), with the
   reason under the card: "Not while a job runs."
 - No display SD card: the rows are greyed out with "A new job is written to the display SD

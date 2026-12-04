@@ -298,9 +298,13 @@ void showListing() {
 void onFileLineClicked(lv_event_t *) {
     lv_obj_clear_flag(picker, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(picker);
-    // Opens on the card and folder last used; never on New job (D114)
-    pickerNew = false;
+    // Opens on what was used last: New job, or a card and its folder (D114)
     showCardButtons();
+    if (pickerNew) {
+        showNewJobs();
+        updateNewJobs();
+        return;
+    }
     listFolder(pickerCard, folders[pickerCard]);
 }
 
