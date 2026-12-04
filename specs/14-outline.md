@@ -191,4 +191,8 @@ Checked in the simulator on 2026-12-01 (the escape wheel, `CNC_EscapeWheel.gcode
   outline works again; on Run's end panel: Cancel during Use this job's upload returns to the
   three buttons, and Use this job again asks to replace and goes on to the job's start panel.
 
-Not checked yet: anything on the device.
+**On the device (2026-12-03, Jeffrey): all good.** The Outline view on a real job, Run outline
+with the "Is the bit raised?" confirm and the trace around the cut, the run's panel (no feed
+override, the marker following, PAUSE and ABORT), "Outline done" with Use this job running the
+job, Run outline again and Back to Job, and Cancel during an upload (Run outline available
+again at once, D112).

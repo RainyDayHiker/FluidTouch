@@ -126,7 +126,10 @@ title; the bar going back once during the check), simulator checked. Open:
   the factor starts learning (CORRECT_AFTER_S, 2 min) and moves from 1.00 to 1.03, then counts
   down. It moves toward the truth (it started 2.3 min short, the estimate being 3% short), so
   it is D91 working, not a fault; nothing changed. The rotation doesn't affect the following.
-- D100's operation time hidden at a tool change: not looked at on the device.
+- D100's operation time at a tool change: on the device (2026-12-03, Jeffrey) it showed
+  "~0:01" instead of hiding (the M0 has no move, so the match stayed on the operation's last
+  move). Fixed as D113 (hidden at a prompt and once spent); checked in the simulator (hidden at
+  the escape wheel's tool change prompt), not yet on the device.
 - D102 confirmed again: the Job screen's time was within a few minutes on an 80 min job. Then M7, M8; M10 (the battery gauge) once Jeffrey has fitted it and run
 its hardware check; M9 (inbox, starting with spike S5).
 
@@ -139,7 +142,10 @@ list, the warnings confirm, Run outline, the run and Use this job from Run's end
 the device yet. **2026-12-01:** the simulator gaps closed (14 §7): a Controller SD job's
 outline, the outline file replaced without asking, the replace confirm on Run, Cancel during
 the uploads. That last one found a bug, fixed as D112 (a Cancel after the last byte left the
-upload "done" and Run outline greyed out until a restart). Next: Jeffrey's device run (14 §6).
+upload "done" and Run outline greyed out until a restart). **On the device (2026-12-03,
+Jeffrey): all good** — the Outline view, Run outline with the confirm and the trace, the run's
+panel, the end panel's three buttons with Use this job running the job, Cancel during an
+upload. Next: merge into `lrt/main`, tag `lrt-m7`.
 Also fixed on this branch: the Job screen's file line and warnings line wrapped
 onto a second line instead of ending in "..." (seen in M6 with a long net name). The rest of this section and
 §2 are the history up to M5, kept for reference.
