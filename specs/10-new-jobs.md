@@ -222,7 +222,7 @@ surfacing, 45 ms on the device for the largest job), recomputed only when a fiel
 
 Built on `lrt/m8-new-jobs`: `Generators` (the Surfacing adapter), `NewJobService`,
 `Entry::decimal`, the form (`src/app/screens/new_job_form.*`), the New job card, and
-`JobService::chooseNew()`. The firmware builds; **nothing is run on the device yet.**
+`JobService::chooseNew()`.
 
 Checked in the simulator (library 0.7.0-build.116):
 
@@ -246,4 +246,6 @@ Checked in the simulator (library 0.7.0-build.116):
 - Defaults with kept values and the probe off: every field back to the library's default, the
   probe on again, the summary for 100 × 100 mm.
 
-Not checked yet: anything on the device (§9).
+Checked on the device by Jeffrey (2026-12-04, §9): the 40 px fields and the scrolling,
+a probed surfacing job cut through its prompts and a keep-Z one at the height it set, all
+good. Merged into `lrt/main` and tagged `lrt-m8`.
