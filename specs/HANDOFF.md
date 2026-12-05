@@ -1,8 +1,8 @@
-# Handoff — state as of 2026-12-03 (M7 done and merged)
+# Handoff — state as of 2026-12-04 (M8 done and merged)
 
 Sections 1 and 2 are rewritten at the end of each working session.
 
-## 0. Pick up here (2026-12-03)
+## 0. Pick up here (2026-12-04)
 
 **M7 (outline check, [14](14-outline.md), D110 to D113) is done (2026-12-03):** checked in
 the simulator (14 §7) and on the device by Jeffrey, all good. Merged into `lrt/main` and tagged
@@ -13,11 +13,16 @@ instead of hiding (D113, from the device).
 **Still to see on the device:** D113, the time beside "op N of M" gone while a tool change's
 prompt waits and back for the next operation (checked in the simulator only).
 
-**Next:** M8, New jobs, starting with New Surfacing Job ([10](10-new-jobs.md), D78, D107;
-library 0.7.0-build.116 already passes on the device). Branch `lrt/m8-...` from `lrt/main`;
-review the screen's control list with Jeffrey before building it. Then M10 (battery gauge,
-[12](12-battery.md)) once Jeffrey has fitted it and run its hardware check (12 §6); M9 (inbox,
-starting with spike S5). The temporary machine picker (D57) goes at the end of development.
+**M8 (New jobs, [10](10-new-jobs.md), D78, D107, D114) is done (2026-12-04):** the New job
+card, New Surfacing Job's form, Create into the working folder and the preview, the kept values,
+the picker reopening on what was used last. Checked in the simulator (10 §10, both jobs
+byte-identical to the editor's) and on the device by Jeffrey (10 §9: the 40 px fields and the
+scrolling, a probed job and a keep-Z one cut through their prompts), all good. Merged into
+`lrt/main` and tagged `lrt-m8`.
+
+**Next:** M10 (battery gauge, [12](12-battery.md)) once Jeffrey has fitted it and run its
+hardware check (12 §6); M9 (inbox, starting with spike S5). The temporary machine picker (D57)
+goes at the end of development.
 
 **Still open (not blocking):** the display SD's write errors (errno 5 on the first download
 after boot, D86 retries it): watch whether they show up again.

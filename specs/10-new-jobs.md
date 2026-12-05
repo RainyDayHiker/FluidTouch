@@ -4,7 +4,7 @@ A **generator** makes a complete job from a few values, with no file to start fr
 is the G-code Editor's New Surfacing Job (CNC-Tools spec 14; its port, CNC-Tools 15 §20). This
 spec is how the display offers generators, so that more can be added later with little work:
 one form, one flow and one service for all of them, and per generator only what its library
-release provides. Milestone M8 ([08](08-milestones.md)); decisions D78, D107. Written for
+release provides. Milestone M8 ([08](08-milestones.md)); decisions D78, D107, D114. Written for
 library 0.7.0 (CNC-Tools 15 §20, with §22's probe location and §23's keeping Z zero).
 
 ## 1. What a generator is on the display
@@ -61,8 +61,9 @@ and Display SD:
 +--------------------------------------------------------------------------------+
 ```
 
-- One row per generator: its title and its description (up to two lines), both from the library. A tap
-  opens its form (§4) over the picker.
+- One row per generator: its title ("New Surfacing Job") and its description (up to two lines),
+  both from the library. A tap opens its form (§4) over the picker.
+- The picker reopens on what was used last: New job, or an SD card and its folder (D114).
 - **Greyed out while a job runs or is held** (S3: making a job is a file action), with the
   reason under the card: "Not while a job runs."
 - No display SD card: the rows are greyed out with "A new job is written to the display SD
@@ -90,8 +91,9 @@ Opens over the screen's content (800 x 360); the status bar stays visible.
 +--------------------------------------------------------------------------------+
 ```
 
-The fold opened, scrolled to its end (the title and the lines above the first rule scroll
-with it; the summary and the buttons stay):
+The fold opened, scrolled to its end (the title and Close stay; the lines above the first rule
+scroll with the fields; the summary and the buttons stay). Scrolling is accepted for now (D114):
+with the keep-Z set-up text (three lines) the fold's title is below the visible part:
 
 ```
 |--------------------------------------------------------------------------------|
@@ -110,13 +112,13 @@ with it; the summary and the buttons stay):
 |---------|-----------|
 | Title, bit line, set-up line | From the library (`surfacingForm()`). The bit line names what to fit before the job's first prompt. The set-up text is `setup`, then `probeSetup` with the probe switch on or `keepZSetup` with it off (up to three lines) |
 | Switch | A checkbox with its label, before the fields it turns off (Surfacing's before Probe X, 15 §23). It opens at its default every time (§6). Off, its fields are greyed out: still shown with their texts, not editable, no message. Changing it re-checks the fields and the summary |
-| Fields | In the library's order, each with its text as typed, its label before and its unit after: the main group (Width, Height, Depth; then the switch, Probe X, Probe Y), then the advanced group in a **fold** titled from the library ("Stepover and feeds"), **closed** when the form opens, as in the editor (D107). Opening it makes the form's middle scroll; the summary and the buttons stay at the bottom |
+| Fields | 40 px tall, smaller than Settings' 48 (D114: to see how it feels on the device). In the library's order, each with its text as typed, its label before and its unit after: the main group (Width, Height, Depth; then the switch, Probe X, Probe Y), then the advanced group in a **fold** titled from the library ("Stepover and feeds"), **closed** when the form opens, as in the editor (D107). Opening it makes the form's middle scroll; the summary and the buttons stay at the bottom |
 | A closed fold with a message | Its title in red with the count: "Stepover and feeds · 1 value marked in red". A tap opens it |
 | Editing a field | A tap opens the **text keypad** (§4.1) with the field's text |
 | Message | Under its field in red, from the library (`Enter a number`, `Between 1 and 3000 mm`, `Between 0 and the width`). Every field is checked again whenever any field or the switch changes: a probe field's message depends on the width (height) (15 §22) |
 | Summary | The library's summary for the current values, recomputed when a field changes; "Fix the values marked in red." while any field has a message |
 | Defaults | Puts every field back to its default text and every switch to its default (the probe on). No confirm: the kept values (§6) change only on Create |
-| Create | Greyed out while any field has a message. Runs §5 |
+| Create | Greyed out while any field has a message, or while no job can be made (a job runs, no card, the display busy: the reason in the summary's place). Runs §5; when the job is made, the form and the picker close onto the Job tab with its preview (D114) |
 | Close | Back to the picker; the typed values are kept for the session but not saved |
 
 ### 4.1 The text keypad
@@ -126,17 +128,21 @@ A generator's form must keep each field's **text as typed** and let the library 
 (CNC-Tools 15 §20.3, its D70: half-typed text such as `.` or `-` is `Enter a number` there
 too). So the form uses a variant, `Entry::decimal`: the same keypad (digits, `.`, `-`,
 backspace, Cancel, OK) with the field's limits shown under the value for information, which
-returns the text unchanged on OK and refuses nothing. Its text is at most 32 characters.
+returns the text unchanged on OK and refuses nothing. Its text is at most 32 characters. The
+limits are the library's own words: the message it gives for a value below the field's minimum
+("Between 1 and 3000 mm", "Between 0 and the width").
 
 ## 5. Create
 
 1. The values are kept (§6).
-2. The working folder `/lrt/work/` is cleared, as for any new job (02 §5), and the job is
-   written there under the library's name (`surface-300x200-0.1mm.gcode`, or
-   `surface-300x200-0.1mm-keepz.gcode` with the probe off) by the library, on the worker task (02 §7). It takes 0.28 s for the largest surfacing job on the device (06; 3000 x
+2. The job is written to `/lrt/new-job.tmp` by the library, on the worker task (02 §7); once
+   whole, the chosen job's preview lets go of the working folder `/lrt/work/`, which is cleared
+   as for any new job (02 §5), and the file is moved there under the library's name (`surface-300x200-0.1mm.gcode`, or
+   `surface-300x200-0.1mm-keepz.gcode` with the probe off). A failed write leaves the chosen
+   job as it was. It takes 0.28 s for the largest surfacing job on the device (06; 3000 x
    3000 mm at 10%, 105 KB). A write that fails deletes the partial file and shows the reason on the form.
 3. The file becomes the chosen job, as one chosen from the display SD: Job's file line shows
-   `surface-300x200-0.1mm.gcode  7 KB  New job · Surfacing`, and the analysis with the outline
+   `surface-300x200-0.1mm.gcode  7 KB  New Surfacing Job` (the generator's title), and the analysis with the outline
    runs (D75, D77), so the preview, the info line, the transforms and the Outline Check work on
    it as on any job.
 4. **Use this job** uploads it to `/sd/fluidtouch/uploads/` (D53), with the overwrite confirm
@@ -185,8 +191,11 @@ interface the form and JobService use. Per generator, an adapter gives:
 | `plan(texts, switches, summary, name)` | The summary and file name, or false while a field has a message |
 | `write(texts, switches, path)` | The job into a file through the SD writer, with a 4 KB arena of its own (CNC-Tools 15 §20.4: the selected job's analysis holds the main one) |
 
-**JobService** gains `generate(generator, texts, switches)`: the steps of §5 on the worker task, then the
-usual `Analysing -> Ready` (02 §4). Its source is "New job · <title>".
+**NewJobService** (`src/services/new_job_service.*`): the form's values per generator (kept for
+the session, §4 Close), the kept values (§6), and §5's steps: the write on the worker task, then
+on the main loop the working folder cleared, the file moved in and
+`JobService::chooseNew(path, name, size, title)`, which chooses it as a display SD file with the
+generator's title as its source; then the usual `Analysing -> Ready` (02 §4).
 
 ## 8. Memory and time
 
@@ -208,3 +217,35 @@ surfacing, 45 ms on the device for the largest job), recomputed only when a fiel
 - **On the device:** a surfacing job made on the display is **byte-identical** to the editor's
   for the same field texts and switch, both with the probe and keeping Z; one of each is cut
   on the machine through its prompts (the keep-Z one after the probed one, at its height).
+
+## 10. State (2026-12-03)
+
+Built on `lrt/m8-new-jobs`: `Generators` (the Surfacing adapter), `NewJobService`,
+`Entry::decimal`, the form (`src/app/screens/new_job_form.*`), the New job card, and
+`JobService::chooseNew()`.
+
+Checked in the simulator (library 0.7.0-build.116):
+
+- The card and its row from the library's texts; greyed with "Not while a job runs." during a
+  job (the fake running the escape wheel) and with the no-card text when the display SD is gone.
+- The form from the library's data: defaults 100 × 100 mm, the summary. On the keypad, with the
+  library's limits under the value: `.` and `-` give "Enter a number"; Depth 6 "Between 0.01 and
+  3 mm"; Probe X 40 with Width 30 "Between 0 and the width", gone with Width 300; Create greyed
+  and "Fix the values marked in red." meanwhile.
+- The switch off: the keep-Z set-up text (three lines), Probe X and Probe Y greyed with no
+  message, a `-keepz.gcode` name; on again when the form is reopened.
+- The fold closed at first; opened, scrolled to Stepover, Feed, Plunge, Spindle; Stepover 90 red;
+  closed, its title red, "Stepover and feeds · 1 value marked in red".
+- Create (Width 250, Stepover 50): written in 15 ms, the form and the picker closed onto Job with
+  "surface-250x100-0.1mm.gcode  1 KB  New Surfacing Job" and its preview; reopened with the
+  values; after a restart the values came back from `/lrt/new-job-values.txt`.
+- **Byte-identical to the editor** (its `buildSurfacingJob()` run with Node on the same field
+  texts): `surface-250x100-0.1mm.gcode` and `surface-250x100-0.1mm-keepz.gcode`, the latter also
+  as uploaded to the fake's `/fluidtouch/uploads/`; Use this job then opened Run's start panel.
+
+- Defaults with kept values and the probe off: every field back to the library's default, the
+  probe on again, the summary for 100 × 100 mm.
+
+Checked on the device by Jeffrey (2026-12-04, §9): the 40 px fields and the scrolling,
+a probed surfacing job cut through its prompts and a keep-Z one at the height it set, all
+good. Merged into `lrt/main` and tagged `lrt-m8`.

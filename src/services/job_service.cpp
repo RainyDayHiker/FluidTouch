@@ -7,7 +7,7 @@
 #include <Arduino.h>
 #include <string.h>
 
-JobService::Choice JobService::chosen = {false, FileService::CARD_CONTROLLER, "", "", 0};
+JobService::Choice JobService::chosen = {false, FileService::CARD_CONTROLLER, "", "", 0, ""};
 JobService::Prep JobService::prepState = JobService::PREP_IDLE;
 char JobService::prepErrorText[96] = "";
 
@@ -63,15 +63,30 @@ void JobService::choose(FileService::Card card, const char *folder, const FileSe
     FileService::join(chosen.path, sizeof(chosen.path), folder, entry.name);
     copy(chosen.name, sizeof(chosen.name), entry.name);
     chosen.size = entry.size;
+    chosen.source[0] = '\0';
     if (prepState == PREP_FAILED) prepState = PREP_IDLE;
     TransformService::clear();
     OutlineService::clear();
     PreviewService::load(card, chosen.path, chosen.name, chosen.size);
 }
 
+void JobService::chooseNew(const char *path, const char *name, int32_t size, const char *source) {
+    chosen.set = true;
+    chosen.card = FileService::CARD_DISPLAY;
+    copy(chosen.path, sizeof(chosen.path), path);
+    copy(chosen.name, sizeof(chosen.name), name);
+    chosen.size = size;
+    copy(chosen.source, sizeof(chosen.source), source);
+    if (prepState == PREP_FAILED) prepState = PREP_IDLE;
+    TransformService::clear();
+    OutlineService::clear();
+    PreviewService::load(FileService::CARD_DISPLAY, chosen.path, chosen.name, chosen.size);
+}
+
 void JobService::chooseRunning(int32_t size, bool download) {
     chosen.set = true;
     chosen.card = FileService::CARD_CONTROLLER;
+    chosen.source[0] = '\0';
     copy(chosen.path, sizeof(chosen.path), job.path);
     copy(chosen.name, sizeof(chosen.name), job.name);
     chosen.size = size;

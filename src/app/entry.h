@@ -16,6 +16,12 @@ typedef void (*TextDone)(const char *text, void *ctx);
 void number(const char *title, float value, float min, float max, int decimals, const char *unit,
             NumberDone done, void *ctx);
 
+// The same keypad for a generator's field (specs/10-new-jobs.md §4.1): returns the text as typed
+// on OK, refusing nothing (the library judges it); `info` (the field's limits) is shown under
+// the value. At most DECIMAL_LEN characters.
+const size_t DECIMAL_LEN = 32;
+void decimal(const char *title, const char *text, const char *info, TextDone done, void *ctx);
+
 // A keyboard with a one-line text field, at most maxLen characters
 void text(const char *title, const char *value, size_t maxLen, TextDone done, void *ctx);
 

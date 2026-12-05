@@ -2,10 +2,13 @@
 #include "app/fonts.h"
 #include "app/frame.h"
 #include "app/preview_canvas.h"
+#include "app/screens/new_job_form.h"
 #include "app/widgets.h"
 #include "services/file_service.h"
+#include "services/generators.h"
 #include "services/job_service.h"
 #include "services/machine_service.h"
+#include "services/new_job_service.h"
 #include "services/outline_service.h"
 #include "services/preview_service.h"
 #include "services/transform_service.h"
@@ -23,7 +26,8 @@
 //               with Outline in its sixth place (14 §1, D110)
 //   y 296..352  the info line and warnings (§5), Use this job
 //
-// The picker and the transform's report cover the whole content area while open.
+// The picker and the transform's report cover the whole content area while open; a new job's
+// form (new_job_form.cpp) covers the picker.
 
 using namespace Widgets;
 
@@ -78,7 +82,12 @@ lv_obj_t *warnLine;
 
 // Picker
 lv_obj_t *picker;
-lv_obj_t *cardButtons[2];
+lv_obj_t *cardButtons[3];  // Controller SD, Display SD, New job (specs/10-new-jobs.md §3)
+const int NEW_JOB_CARD = 2;
+bool pickerNew = false;    // the New job card is shown
+lv_obj_t *newJobReason;    // why the generators are greyed out
+lv_obj_t *newJobRows[4];
+int newJobRowCount = 0;
 lv_obj_t *pathLabel;
 lv_obj_t *upButton;
 lv_obj_t *listBox;
@@ -123,9 +132,68 @@ void listFolder(FileService::Card card, const char *folder) {
 }
 
 void showCardButtons() {
-    for (int i = 0; i < 2; i++) {
-        setButtonColor(cardButtons[i], i == pickerCard ? UITheme::ACCENT_PRIMARY : UITheme::BG_BUTTON);
+    int selected = pickerNew ? NEW_JOB_CARD : (int)pickerCard;
+    for (int i = 0; i < 3; i++) {
+        setButtonColor(cardButtons[i], i == selected ? UITheme::ACCENT_PRIMARY : UITheme::BG_BUTTON);
     }
+    if (pickerNew) {
+        lv_obj_add_flag(pathLabel, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(upButton, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_clear_flag(pathLabel, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(upButton, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+// --- New job (specs/10-new-jobs.md §3) ---------------------------------------------------
+
+void onGeneratorClicked(lv_event_t *e) {
+    const char *why = NewJobService::reason();
+    if (why) {
+        Frame::notice(why);
+        return;
+    }
+    NewJobForm::open((int)(intptr_t)lv_event_get_user_data(e));
+}
+
+// One row a generator: its title and description, from the library
+void showNewJobs() {
+    pickerWaiting = false;
+    lv_obj_clean(listBox);
+    listStatus = nullptr;
+    newJobReason = label(listBox, 0, 0, FONT_MID, UITheme::UI_WARNING, "");
+    lv_obj_set_width(newJobReason, 770);
+    lv_label_set_long_mode(newJobReason, LV_LABEL_LONG_WRAP);
+    newJobRowCount = 0;
+    for (int i = 0; i < Generators::count() && i < (int)(sizeof(newJobRows) / sizeof(newJobRows[0])); i++) {
+        const Generators::Generator &g = Generators::at(i);
+        lv_obj_t *b = button(listBox, 0, 0, 770, 84, "", FONT_BIG, onGeneratorClicked, (void *)(intptr_t)i);
+        lv_obj_t *t = lv_obj_get_child(b, 0);
+        setText(t, g.title());
+        lv_obj_align(t, LV_ALIGN_TOP_LEFT, 12, 8);
+        lv_obj_t *d = lv_label_create(b);
+        lv_obj_set_style_text_font(d, FONT_SMALL, 0);
+        lv_obj_set_style_text_color(d, UITheme::TEXT_MEDIUM, 0);
+        lv_obj_set_width(d, 740);
+        lv_label_set_long_mode(d, LV_LABEL_LONG_WRAP);
+        setText(d, g.description());
+        lv_obj_align(d, LV_ALIGN_TOP_LEFT, 12, 38);
+        newJobRows[newJobRowCount++] = b;
+    }
+}
+
+// Greyed out with the reason while a job runs, or with no display SD (§3)
+void updateNewJobs() {
+    const char *why = NewJobService::reason();
+    // Only the picker's own reasons: the busy ones are said when a row is tapped
+    bool blocking = why && (MachineService::jobActive() || JobService::active() || !FileService::displayCardReady());
+    setText(newJobReason, blocking ? why : "");
+    if (blocking) {
+        lv_obj_clear_flag(newJobReason, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(newJobReason, LV_OBJ_FLAG_HIDDEN);
+    }
+    for (int i = 0; i < newJobRowCount; i++) setEnabled(newJobRows[i], !blocking);
 }
 
 void onRowClicked(lv_event_t *e) {
@@ -230,13 +298,27 @@ void showListing() {
 void onFileLineClicked(lv_event_t *) {
     lv_obj_clear_flag(picker, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(picker);
-    // Opens on the card and folder last used
+    // Opens on what was used last: New job, or a card and its folder (D114)
     showCardButtons();
+    if (pickerNew) {
+        showNewJobs();
+        updateNewJobs();
+        return;
+    }
     listFolder(pickerCard, folders[pickerCard]);
 }
 
 void onCardClicked(lv_event_t *e) {
-    FileService::Card card = (FileService::Card)(intptr_t)lv_event_get_user_data(e);
+    int index = (int)(intptr_t)lv_event_get_user_data(e);
+    if (index == NEW_JOB_CARD) {
+        pickerNew = true;
+        showCardButtons();
+        showNewJobs();
+        updateNewJobs();
+        return;
+    }
+    pickerNew = false;
+    FileService::Card card = (FileService::Card)index;
     pickerCard = card;
     showCardButtons();
     listFolder(card, folders[card]);
@@ -252,6 +334,10 @@ void onCloseClicked(lv_event_t *) { lv_obj_add_flag(picker, LV_OBJ_FLAG_HIDDEN);
 
 void updatePicker() {
     if (lv_obj_has_flag(picker, LV_OBJ_FLAG_HIDDEN)) return;
+    if (pickerNew) {
+        updateNewJobs();
+        return;
+    }
     char shown[FileService::PATH_LEN];
     shownFolder(shown, sizeof(shown), pickerCard, folders[pickerCard], false);
     setText(pathLabel, shown);
@@ -763,12 +849,14 @@ void createPicker(lv_obj_t *parent) {
     lv_obj_set_style_pad_all(picker, 0, 0);
     lv_obj_clear_flag(picker, LV_OBJ_FLAG_SCROLLABLE);
 
-    cardButtons[0] = button(picker, 8, 8, 176, 48, "Controller SD", FONT_MID, onCardClicked,
+    cardButtons[0] = button(picker, 8, 8, 160, 48, "Controller SD", FONT_MID, onCardClicked,
                             (void *)(intptr_t)FileService::CARD_CONTROLLER);
-    cardButtons[1] = button(picker, 192, 8, 160, 48, "Display SD", FONT_MID, onCardClicked,
+    cardButtons[1] = button(picker, 176, 8, 140, 48, "Display SD", FONT_MID, onCardClicked,
                             (void *)(intptr_t)FileService::CARD_DISPLAY);
-    pathLabel = label(picker, 368, 20, FONT_MID, UITheme::TEXT_LIGHT, "");
-    lv_obj_set_width(pathLabel, 240);
+    cardButtons[NEW_JOB_CARD] = button(picker, 324, 8, 120, 48, "New job", FONT_MID, onCardClicked,
+                                       (void *)(intptr_t)NEW_JOB_CARD);
+    pathLabel = label(picker, 456, 20, FONT_MID, UITheme::TEXT_LIGHT, "");
+    lv_obj_set_width(pathLabel, 152);
     lv_label_set_long_mode(pathLabel, LV_LABEL_LONG_DOT);
     upButton = button(picker, 616, 8, 84, 48, LV_SYMBOL_UP "  Up", FONT_MID, onUpClicked);
     button(picker, 708, 8, 84, 48, LV_SYMBOL_CLOSE, FONT_MID, onCloseClicked);
@@ -837,6 +925,7 @@ void JobScreen::create(lv_obj_t *parent) {
     createFileLine(parent);
     createBody(parent);
     createPicker(parent);
+    NewJobForm::create(parent);
     createDialogs(parent);
 }
 
@@ -851,7 +940,12 @@ void JobScreen::update() {
         shownFolder(folder, sizeof(folder), c.card, c.path, true);
         formatSize(size, sizeof(size), c.size);
         setText(fileName, c.name);
-        snprintf(text, sizeof(text), "%s     %s  %s", size, cardName(c.card), folder);
+        // A new job: its generator instead of the working folder (10 §5)
+        if (c.source[0]) {
+            snprintf(text, sizeof(text), "%s     %s", size, c.source);
+        } else {
+            snprintf(text, sizeof(text), "%s     %s  %s", size, cardName(c.card), folder);
+        }
         if (TransformService::steps()) {
             char net[FileService::NAME_LEN];
             TransformService::netName(net, sizeof(net));
@@ -863,6 +957,9 @@ void JobScreen::update() {
         setText(fileName, "No job chosen");
         setText(fileDetail, "Tap to choose a file.");
     }
+
+    // A new job made and chosen: the form and the picker close onto its preview (D114)
+    if (NewJobForm::update()) lv_obj_add_flag(picker, LV_OBJ_FLAG_HIDDEN);
 
     // Run outline: its file written and uploaded, then Run (14 §2)
     if (OutlineService::takeReady()) {

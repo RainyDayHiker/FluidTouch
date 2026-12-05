@@ -122,7 +122,7 @@ previews that file, transforms it, and hands it to Run (D48).
 
 | Control | Behaviour |
 |---------|-----------|
-| File line | Name, size, card and folder of the chosen file. With none chosen: "No job chosen. Tap to choose a file." Tapping it, or Change, opens the picker |
+| File line | Name, size, card and folder of the chosen file (a new job: its generator's title instead, 10 §5). With none chosen: "No job chosen. Tap to choose a file." Tapping it, or Change, opens the picker |
 | Use this job | A file on the controller's SD: chosen, and Run opens on its start panel. A file on the display SD: uploaded first to `/sd/fluidtouch/uploads/` (D53) with a progress bar and Cancel (which ends it at any point, D112); a file of that name already there is overwritten after a confirm ([05 §5](05-file-workflow.md#5-on-the-controller)); the upload counts once the controller lists it at the right size (S6); then Run's start panel. Greyed out while a job runs (S3) |
 | Preview (M5) | Top view. Cuts coloured by depth, rapids thin and dim, stock box, job zero, probe point. Double tap = zoom in at that point; drag (zoomed in) = move; Fit (its corner) = whole job ([11 §4](11-preview.md#4-the-job-preview)). Without a picture it says why, or shows the download and analysis with a bar and Cancel |
 | Info line (M5) | Left of Use this job (D83): extents, Z range, tools, operation count, time estimate (D80, with allowances for probes, homing and prompts: D101, D102); the preview's own warnings on the line under it (P3, D82; the transform report's come in M6) ([11 §5](11-preview.md#5-the-info-line-and-the-time-estimate)) |
@@ -144,7 +144,7 @@ Opens over the screen's content (800 x 360); the status bar stays visible.
 
 ```
 +--------------------------------------------------------------------------------+
-| [Controller SD] [Display SD]    /jobs                          [Up]   [Close]  |
+| [Controller SD] [Display SD] [New job]   /jobs                 [Up]   [Close]  |
 |--------------------------------------------------------------------------------|
 | > Clocks                                                                       |
 | > Spoilboard                                                                   |
@@ -156,7 +156,7 @@ Opens over the screen's content (800 x 360); the status bar stays visible.
 
 | Control | Behaviour |
 |---------|-----------|
-| Card | Controller SD (`$Files/ListGcode`, which lists G-code files and folders) or Display SD (files ending in `.gcode`, `.gc`, `.nc`, `.ngc`, `.tap`, and folders). **New job** (M8): the generators, each opening its form, greyed out while a job runs ([10](10-new-jobs.md)). An inbox source comes in M9 |
+| Card | Controller SD (`$Files/ListGcode`, which lists G-code files and folders) or Display SD (files ending in `.gcode`, `.gc`, `.nc`, `.ngc`, `.tap`, and folders). **New job** (M8): the generators, each opening its form, greyed out while a job runs or with no display SD ([10](10-new-jobs.md)); the picker reopens on it when it was used last (D114). An inbox source comes in M9 |
 | List | Folders first, then files, each by name A to Z (D49). Tap a folder to open it; tap a file to choose it and close the picker. Opens in the folder last used, for the session |
 | Up / Close | Parent folder / back to Job without changing the choice |
 | Delete (trash) | Asks "Delete <name> from <card>?" with Delete and Cancel (D50), then deletes and refreshes the list. Controller: `$SD/Delete=<path>`. Not offered while a job runs (S3) |
