@@ -94,7 +94,15 @@ phone), then lists and downloads from one chosen OneDrive folder over HTTPS.
 - Meets the goal with no PC on at all.
 - Work: a one-time app registration with Microsoft, token storage and refresh on the
   device, HTTPS downloads. Needs internet in the workshop.
-- Not yet verified on this hardware; spike S5 decides whether it is practical.
+- Access (D115): only the app's own folder, `OneDrive\Apps\<app name>` (the name given at
+  registration), which is the inbox, flat. Permissions `Files.ReadWrite.AppFolder` and
+  `offline_access`; nothing else in the OneDrive is visible to the display.
+- Requests: sign-in with the device authorization grant at
+  `login.microsoftonline.com/consumers`; the list is
+  `GET graph.microsoft.com/v1.0/me/drive/special/approot/children`; each file comes with a
+  short-lived `@microsoft.graph.downloadUrl` that is fetched with no token.
+- Verified on this hardware by spike S5 (D118), with mbedTLS's buffers in PSRAM (D117). The
+  display flickers while a file downloads (Q28).
 
 ### C. Display SD card
 
@@ -103,7 +111,8 @@ Works from the first build, no network. Copy files to the card at the PC.
 ## 4. Decision
 
 OneDrive directly (option B) is the preferred inbox (D17). An always-on PC that syncs
-OneDrive exists, so option A is the fallback if spike S5 shows B is not practical.
+OneDrive exists, so option A is the fallback if spike S5 shows B is not practical. S5 passed
+(D118): B it is.
 
 1. M3: file-source interface with Controller SD and Display SD, in Job's file picker ([03 §3](03-screens.md#3-job)).
 2. M1: spike S5, so the answer is known early.

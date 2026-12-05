@@ -5,6 +5,7 @@
 #include "app/ui_mode.h"
 #include "app/widgets.h"
 #include "app/screens/draw_test.h"
+#include "app/screens/onedrive_test.h"
 #include "app/version.h"
 #include "config.h"
 #include "core/power_manager.h"
@@ -595,6 +596,7 @@ void onRestart(lv_event_t *) {
 }
 
 void onDrawTest(lv_event_t *) { DrawTest::open(screenParent); }
+void onOneDriveTest(lv_event_t *) { OneDriveTest::open(screenParent); }
 
 // The terminal (D105): a line typed here goes to FluidNC as it is; its replies below
 char termCommand[TerminalService::COMMAND_LEN + 1] = "";
@@ -626,10 +628,12 @@ void showTerminal() {
 }
 
 void createToolsPage(lv_obj_t *page) {
-    button(page, 0, 0, 280, 56, "Restart into classic UI", FONT_MID, onRestartClassic);
-    button(page, 292, 0, 132, 56, "Restart", FONT_MID, onRestart);
+    button(page, 0, 0, 236, 56, "Restart into classic UI", FONT_MID, onRestartClassic);
+    button(page, 244, 0, 100, 56, "Restart", FONT_MID, onRestart);
     // Spike S2 (specs/06-test-and-spikes.md); goes away with the real preview
-    button(page, 436, 0, 160, 56, "Draw test", FONT_MID, onDrawTest);
+    button(page, 352, 0, 108, 56, "Draw test", FONT_MID, onDrawTest);
+    // Spike S5 (06, D116); goes away when the inbox is built
+    button(page, 468, 0, 132, 56, "OneDrive test", FONT_MID, onOneDriveTest);
 
     section(page, 76, "Position log");
     posLogButtons[0] = button(page, 0, 106, 100, 52, "Off", FONT_MID, onPosLog, (void *)0);
@@ -868,6 +872,7 @@ void SettingsScreen::onHide() { saveAll(); }
 void SettingsScreen::update() {
     setMachineLocked(MachineService::jobActive());
     if (pageShown == PAGE_TOOLS) showTerminal();  // replies as they come
+    OneDriveTest::update();
     if (pageShown == PAGE_TOOLS && millis() - aboutAtMs >= 1000) {
         aboutAtMs = millis();
         showAbout();
