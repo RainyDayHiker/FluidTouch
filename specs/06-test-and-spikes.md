@@ -320,7 +320,8 @@ app folder was listed and the reference job downloaded; after a restart the kept
 signed in again without a code. Internal RAM stayed stable through the test. The display
 flickered while the file downloaded (accepted for the spike): most likely the panel's
 refresh starved of PSRAM bandwidth by the TLS buffers and the copy to the SD, both in PSRAM.
-The inbox has to deal with it (Q28).
+The inbox has to deal with it (Q28). The spike's code (Settings > Tools > OneDrive test) was
+removed when the inbox was built (D116); it is in the history at `af85bc1`.
 
 From `/lrt/s5-result.txt` (machine connected; both runs 10 to 15 s after boot):
 

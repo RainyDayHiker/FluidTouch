@@ -4,7 +4,7 @@
 
 ```
 src/app/        screens, tabs, status bar               new   depends on services
-src/services/   machine, job, files, macros, settings   new   depends on lib/gcode, platform
+src/services/   machine, job, files, macros, settings, OneDrive inbox   new   depends on lib/gcode, platform
 lib/gcode/      tokenizer, simulator, ops, outline      copy  from a CNC-Tools release (D67, D69); C++17, no Arduino/LVGL
 src/services/gcode_device/  the library's device test runner  copy  from the same release (D73)
 src/core/       display, touch, power                   kept

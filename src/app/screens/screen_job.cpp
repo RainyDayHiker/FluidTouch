@@ -9,6 +9,7 @@
 #include "services/job_service.h"
 #include "services/machine_service.h"
 #include "services/new_job_service.h"
+#include "services/onedrive_service.h"
 #include "services/outline_service.h"
 #include "services/preview_service.h"
 #include "services/transform_service.h"
@@ -82,9 +83,13 @@ lv_obj_t *warnLine;
 
 // Picker
 lv_obj_t *picker;
-lv_obj_t *cardButtons[3];  // Controller SD, Display SD, New job (specs/10-new-jobs.md §3)
-const int NEW_JOB_CARD = 2;
+lv_obj_t *cardButtons[4];  // Controller SD, Display SD, OneDrive (05 §7), New job (10 §3)
+const int ONEDRIVE_CARD = 2;
+const int NEW_JOB_CARD = 3;
 bool pickerNew = false;    // the New job card is shown
+bool pickerDrive = false;  // the OneDrive card is shown
+uint32_t driveShown = 0;   // what the OneDrive card was last built from (driveKey())
+int driveDelete = -1;      // the OneDrive entry the delete dialog asks about
 lv_obj_t *newJobReason;    // why the generators are greyed out
 lv_obj_t *newJobRows[4];
 int newJobRowCount = 0;
@@ -132,11 +137,11 @@ void listFolder(FileService::Card card, const char *folder) {
 }
 
 void showCardButtons() {
-    int selected = pickerNew ? NEW_JOB_CARD : (int)pickerCard;
-    for (int i = 0; i < 3; i++) {
+    int selected = pickerNew ? NEW_JOB_CARD : pickerDrive ? ONEDRIVE_CARD : (int)pickerCard;
+    for (int i = 0; i < 4; i++) {
         setButtonColor(cardButtons[i], i == selected ? UITheme::ACCENT_PRIMARY : UITheme::BG_BUTTON);
     }
-    if (pickerNew) {
+    if (pickerNew || pickerDrive) {
         lv_obj_add_flag(pathLabel, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(upButton, LV_OBJ_FLAG_HIDDEN);
     } else {
@@ -196,6 +201,189 @@ void updateNewJobs() {
     for (int i = 0; i < newJobRowCount; i++) setEnabled(newJobRows[i], !blocking);
 }
 
+// --- OneDrive (specs/05-file-workflow.md §7) ------------------------------------------------
+
+void onDriveSignIn(lv_event_t *) {
+    if (!OneDriveService::signIn()) {
+        const char *why = OneDriveService::reason();
+        Frame::notice(why ? why : "The sign-in could not start.");
+    }
+}
+
+void onDriveCancel(lv_event_t *) { OneDriveService::cancelSignIn(); }
+
+void onDriveRetry(lv_event_t *) {
+    if (!OneDriveService::list()) {
+        const char *why = OneDriveService::reason();
+        if (why) Frame::notice(why);
+    }
+}
+
+void onDriveRowClicked(lv_event_t *e) {
+    int index = (int)(intptr_t)lv_event_get_user_data(e);
+    if (OneDriveService::download(index)) {
+        lv_obj_add_flag(picker, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    const char *why = OneDriveService::takeNotice();
+    if (!why) why = OneDriveService::reason();
+    if (why) Frame::notice(why);}
+
+void onDriveTrashClicked(lv_event_t *e) {
+    if (MachineService::jobActive()) {
+        Frame::notice("Not while a job runs.");
+        return;
+    }
+    int index = (int)(intptr_t)lv_event_get_user_data(e);
+    if (index < 0 || index >= OneDriveService::count()) return;
+    driveDelete = index;
+    char text[200];
+    snprintf(text, sizeof(text), "Delete %s from OneDrive?", OneDriveService::entry(index).name);
+    setText(deleteText, text);
+    showDialog(deleteDialog, true);
+}
+
+// "just now", "5 min ago", "3 h ago", "1 day ago", "12 days ago"; empty when unknown
+void formatAge(char *out, size_t len, int32_t seconds) {
+    if (seconds < 0) {
+        out[0] = 0;
+    } else if (seconds < 60) {
+        snprintf(out, len, "just now");
+    } else if (seconds < 3600) {
+        snprintf(out, len, "%ld min ago", (long)(seconds / 60));
+    } else if (seconds < 86400) {
+        snprintf(out, len, "%ld h ago", (long)(seconds / 3600));
+    } else {
+        long days = seconds / 86400;
+        snprintf(out, len, "%ld day%s ago", days, days == 1 ? "" : "s");
+    }
+}
+
+void driveRow(int index, const OneDriveService::Entry &entry, bool allowDelete) {
+    lv_obj_t *row = lv_obj_create(listBox);
+    lv_obj_set_size(row, lv_pct(100), ROW_H);
+    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(row, 0, 0);
+    lv_obj_set_style_pad_all(row, 0, 0);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    int width = 770 - (allowDelete ? 72 : 0);
+    lv_obj_t *b = button(row, 0, 0, width, ROW_H, "", FONT_MID, onDriveRowClicked, (void *)(intptr_t)index);
+    lv_obj_t *name = lv_obj_get_child(b, 0);
+    setText(name, entry.name);
+    lv_obj_set_width(name, width - 230);
+    lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_LEFT, 0);
+    lv_obj_align(name, LV_ALIGN_LEFT_MID, 12, 0);
+    char size[16], age[24], text[48];
+    formatSize(size, sizeof(size), entry.size);
+    formatAge(age, sizeof(age), entry.age);
+    snprintf(text, sizeof(text), "%s     %s", size, age);
+    lv_obj_t *detail = lv_label_create(b);
+    lv_label_set_text(detail, text);
+    lv_obj_set_style_text_font(detail, FONT_SMALL, 0);
+    lv_obj_set_style_text_color(detail, UITheme::FILE_SIZE_TEXT, 0);
+    lv_obj_align(detail, LV_ALIGN_RIGHT_MID, -12, 0);
+    if (allowDelete) {
+        lv_obj_t *t = button(row, width + 8, 0, 64, ROW_H, LV_SYMBOL_TRASH, FONT_MID, onDriveTrashClicked,
+                             (void *)(intptr_t)index);
+        setButtonColor(t, COLOR_DELETE);
+    }
+}
+
+// A free-standing block in the list's column: text that wraps, and its button below
+lv_obj_t *driveText(const char *text, lv_color_t color) {
+    lv_obj_t *l = label(listBox, 0, 0, FONT_MID, color, text);
+    lv_obj_set_width(l, 770);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    return l;
+}
+
+// The code to enter on a phone, as in S5: the address, the code large, a QR code of the address
+void driveCodePanel() {
+    lv_obj_t *panel = lv_obj_create(listBox);
+    lv_obj_set_size(panel, 770, 230);
+    lv_obj_set_style_bg_color(panel, UITheme::BG_MEDIUM, 0);
+    lv_obj_set_style_border_width(panel, 0, 0);
+    lv_obj_set_style_pad_all(panel, 0, 0);
+    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+    const char *code = OneDriveService::userCode();
+    if (!code[0]) {
+        label(panel, 16, 16, FONT_MID, UITheme::TEXT_MEDIUM, "Asking Microsoft for a code...");
+    } else {
+        label(panel, 16, 16, FONT_MID, UITheme::TEXT_MEDIUM, "On a phone or a computer, go to");
+        label(panel, 16, 44, FONT_BIG, UITheme::TEXT_LIGHT, OneDriveService::verifyUri());
+        label(panel, 16, 84, FONT_MID, UITheme::TEXT_MEDIUM, "and enter the code");
+        label(panel, 16, 112, &lrt_font_32, UITheme::TEXT_LIGHT, code);
+        label(panel, 16, 160, FONT_SMALL, UITheme::TEXT_MEDIUM,
+              "Then allow LowRider Touch to see its own OneDrive folder.\nThe list follows here.");
+        lv_obj_t *qr = lv_qrcode_create(panel);
+        lv_qrcode_set_size(qr, 190);
+        lv_qrcode_set_dark_color(qr, lv_color_black());
+        lv_qrcode_set_light_color(qr, lv_color_white());
+        lv_obj_set_style_border_color(qr, lv_color_white(), 0);
+        lv_obj_set_style_border_width(qr, 6, 0);
+        lv_obj_set_pos(qr, 560, 14);
+        const char *uri = OneDriveService::verifyUri();
+        lv_qrcode_update(qr, uri, strlen(uri));
+    }
+    button(listBox, 0, 0, 200, 52, "Cancel", FONT_MID, onDriveCancel);
+}
+
+// What the card shows depends on these; it is built again when they change
+uint32_t driveKey() {
+    return (uint32_t)OneDriveService::auth() | (uint32_t)OneDriveService::listState() << 2 |
+           (uint32_t)MachineService::jobActive() << 4 | OneDriveService::listGeneration() << 5;
+}
+
+void showDrive() {
+    pickerWaiting = false;
+    driveShown = driveKey();
+    lv_obj_clean(listBox);
+    listStatus = nullptr;
+    switch (OneDriveService::auth()) {
+    case OneDriveService::SIGNED_OUT: {
+        const char *error = OneDriveService::signInError();
+        if (error[0]) driveText(error, UITheme::UI_WARNING);
+        driveText("Sign in to OneDrive to see the files saved to OneDrive\\Apps\\LowRider Touch.", UITheme::TEXT_LIGHT);
+        button(listBox, 0, 0, 200, 52, "Sign in", FONT_MID, onDriveSignIn);
+        return;
+    }
+    case OneDriveService::SIGNING_IN:
+        driveCodePanel();
+        return;
+    case OneDriveService::SIGNED_IN:
+        break;
+    }
+    switch (OneDriveService::listState()) {
+    case OneDriveService::LIST_IDLE:
+    case OneDriveService::LIST_LOADING:
+        listStatus = driveText("Loading the list...", UITheme::TEXT_MEDIUM);
+        return;
+    case OneDriveService::LIST_FAILED:
+        listStatus = driveText(OneDriveService::listError(), UITheme::STATE_ALARM);
+        button(listBox, 0, 0, 200, 52, "Try again", FONT_MID, onDriveRetry);
+        return;
+    case OneDriveService::LIST_READY:
+        break;
+    }
+    if (OneDriveService::count() == 0) {
+        listStatus = driveText("No G-code files in OneDrive\\Apps\\LowRider Touch yet.", UITheme::TEXT_MEDIUM);
+        return;
+    }
+    bool allowDelete = !MachineService::jobActive();
+    for (int i = 0; i < OneDriveService::count(); i++) driveRow(i, OneDriveService::entry(i), allowDelete);
+    if (OneDriveService::truncated()) {
+        label(listBox, 0, 0, FONT_SMALL, UITheme::TEXT_MEDIUM, "More files than can be shown; the oldest are left out.");
+    }
+}
+
+// Shown afresh each time the card is opened (§7)
+void openDrive() {
+    OneDriveService::list();
+    showDrive();
+}
+
 void onRowClicked(lv_event_t *e) {
     int index = (int)(intptr_t)lv_event_get_user_data(e);
     if (index < 0 || index >= FileService::count()) return;
@@ -228,6 +416,13 @@ void onTrashClicked(lv_event_t *e) {
 
 void onDeleteConfirmed(lv_event_t *) {
     showDialog(deleteDialog, false);
+    if (pickerDrive) {
+        if (!OneDriveService::remove(driveDelete)) {
+            const char *why = OneDriveService::reason();
+            Frame::notice(why ? why : "The file could not be deleted.");
+        }
+        return;
+    }
     JobService::forget(pickerCard, deletePath);
     if (FileService::remove(pickerCard, deletePath)) {
         pickerWaiting = true;
@@ -305,19 +500,28 @@ void onFileLineClicked(lv_event_t *) {
         updateNewJobs();
         return;
     }
+    if (pickerDrive) {
+        openDrive();
+        return;
+    }
     listFolder(pickerCard, folders[pickerCard]);
 }
 
 void onCardClicked(lv_event_t *e) {
     int index = (int)(intptr_t)lv_event_get_user_data(e);
-    if (index == NEW_JOB_CARD) {
-        pickerNew = true;
+    pickerNew = index == NEW_JOB_CARD;
+    pickerDrive = index == ONEDRIVE_CARD;
+    if (pickerNew) {
         showCardButtons();
         showNewJobs();
         updateNewJobs();
         return;
     }
-    pickerNew = false;
+    if (pickerDrive) {
+        showCardButtons();
+        openDrive();
+        return;
+    }
     FileService::Card card = (FileService::Card)index;
     pickerCard = card;
     showCardButtons();
@@ -336,6 +540,10 @@ void updatePicker() {
     if (lv_obj_has_flag(picker, LV_OBJ_FLAG_HIDDEN)) return;
     if (pickerNew) {
         updateNewJobs();
+        return;
+    }
+    if (pickerDrive) {
+        if (driveKey() != driveShown) showDrive();
         return;
     }
     char shown[FileService::PATH_LEN];
@@ -849,17 +1057,19 @@ void createPicker(lv_obj_t *parent) {
     lv_obj_set_style_pad_all(picker, 0, 0);
     lv_obj_clear_flag(picker, LV_OBJ_FLAG_SCROLLABLE);
 
-    cardButtons[0] = button(picker, 8, 8, 160, 48, "Controller SD", FONT_MID, onCardClicked,
+    cardButtons[0] = button(picker, 8, 8, 148, 48, "Controller SD", FONT_MID, onCardClicked,
                             (void *)(intptr_t)FileService::CARD_CONTROLLER);
-    cardButtons[1] = button(picker, 176, 8, 140, 48, "Display SD", FONT_MID, onCardClicked,
+    cardButtons[1] = button(picker, 164, 8, 124, 48, "Display SD", FONT_MID, onCardClicked,
                             (void *)(intptr_t)FileService::CARD_DISPLAY);
-    cardButtons[NEW_JOB_CARD] = button(picker, 324, 8, 120, 48, "New job", FONT_MID, onCardClicked,
+    cardButtons[ONEDRIVE_CARD] = button(picker, 296, 8, 116, 48, "OneDrive", FONT_MID, onCardClicked,
+                                        (void *)(intptr_t)ONEDRIVE_CARD);
+    cardButtons[NEW_JOB_CARD] = button(picker, 420, 8, 104, 48, "New job", FONT_MID, onCardClicked,
                                        (void *)(intptr_t)NEW_JOB_CARD);
-    pathLabel = label(picker, 456, 20, FONT_MID, UITheme::TEXT_LIGHT, "");
-    lv_obj_set_width(pathLabel, 152);
+    pathLabel = label(picker, 534, 20, FONT_MID, UITheme::TEXT_LIGHT, "");
+    lv_obj_set_width(pathLabel, 128);
     lv_label_set_long_mode(pathLabel, LV_LABEL_LONG_DOT);
-    upButton = button(picker, 616, 8, 84, 48, LV_SYMBOL_UP "  Up", FONT_MID, onUpClicked);
-    button(picker, 708, 8, 84, 48, LV_SYMBOL_CLOSE, FONT_MID, onCloseClicked);
+    upButton = button(picker, 668, 8, 56, 48, LV_SYMBOL_UP, FONT_MID, onUpClicked);
+    button(picker, 732, 8, 60, 48, LV_SYMBOL_CLOSE, FONT_MID, onCloseClicked);
 
     listBox = lv_obj_create(picker);
     lv_obj_set_pos(listBox, 8, 64);
@@ -935,8 +1145,12 @@ void JobScreen::update() {
     char folder[FileService::PATH_LEN];
     char size[16];
 
-    // The file line
-    if (c.set) {
+    // The file line; a OneDrive file on its way first (05 §7)
+    if (OneDriveService::downloading()) {
+        setText(fileName, OneDriveService::downloadName());
+        snprintf(text, sizeof(text), "Downloading from OneDrive: %d%%", (int)(OneDriveService::downloadProgress() * 100));
+        setText(fileDetail, text);
+    } else if (c.set) {
         shownFolder(folder, sizeof(folder), c.card, c.path, true);
         formatSize(size, sizeof(size), c.size);
         setText(fileName, c.name);
@@ -957,6 +1171,9 @@ void JobScreen::update() {
         setText(fileName, "No job chosen");
         setText(fileDetail, "Tap to choose a file.");
     }
+
+    const char *driveNotice = OneDriveService::takeNotice();
+    if (driveNotice) Frame::notice(driveNotice);
 
     // A new job made and chosen: the form and the picker close onto its preview (D114)
     if (NewJobForm::update()) lv_obj_add_flag(picker, LV_OBJ_FLAG_HIDDEN);

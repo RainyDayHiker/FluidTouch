@@ -178,3 +178,40 @@ runs on the real screens.
 **Memory.** mbedTLS from PSRAM (D117); internal RAM dips by about 20 KB during a download
 (S5). One connection is opened per request, as in S5; keeping one open is an optimisation for
 later (each opening costs 1.4 to 2.2 s).
+
+**How it is built.** `OneDriveService` (sign-in, list, download, delete, on a worker task
+started for each request, so its 12 KB stack is internal RAM only while it runs) over
+`OneDriveHttp` (one request: ESP-IDF's HTTP client on the device). The downloaded file goes
+to `/lrt/onedrive.tmp`, then, once the preview, a transform, the outline and an upload have
+let go of the working folder, into `/lrt/work/<name>` and `JobService::chooseNew(..., "OneDrive")`,
+as a new job does (10 §5). The access token lives in PSRAM only; the refresh token in NVS
+(`lrt-onedrive`), written from the main loop. The file's download address comes from a
+`GET /me/drive/items/<id>` just before the download (the list keeps only the ids). The age
+counts from the list reply's `Date` header. The app registration's client ID is built in
+(`LRT_ONEDRIVE_CLIENT_ID`); without it the card says so.
+
+**In the simulator** (no HTTPS) `OneDriveHttp` is a fake that answers like Microsoft and
+Graph from `/_onedrive` on the simulated display SD (`src/services/onedrive_http_sim.cpp`):
+files there are the app folder; `_offline`, `_expired` and `_slow` in it make every request
+fail, the refresh token be refused, or downloads slow. The code is "entered" on the third poll.
+
+### State (2026-12-04)
+
+Built on `lrt/m9-inbox`; the firmware builds; **not run on the device yet**, and the device
+build needs the client ID. Checked in the simulator with the fake:
+
+- Signed out: the text and Sign in; the code panel (address, code, QR code) with Cancel; Cancel
+  back to Sign in with no message; after the code, the list.
+- The list newest first with ages (5 min, 3 h, 4 days ago); `readme.txt` and a subfolder left out.
+- A file chosen: "Downloading from OneDrive: N%" in the file line, then `769 KB  OneDrive` and the
+  preview. Use this job uploaded it to the fake controller, byte-identical, and Run showed START.
+- After a restart, the kept sign-in: the list with no code.
+- Delete: "Delete surface-keepz.nc from OneDrive?", gone from the folder and the list.
+- `_offline`: "OneDrive didn't answer: ..." and Try again. `_expired`: "The sign-in has expired.
+  Sign in again." and Sign in.
+- Settings > Tools > OneDrive: "Signed in: files from OneDrive\Apps\LowRider Touch.", Sign out,
+  then "Not signed in..." and the card back to Sign in.
+- During a job (the fake running): no trash buttons; a file chosen downloaded and became the
+  chosen job with its preview; Use this job greyed.
+- Seen once and not again in five runs: the simulator crashed on exit (after the script ended)
+  in a run with an upload and a download. Not found.

@@ -158,7 +158,7 @@ Opens over the screen's content (800 x 360); the status bar stays visible.
 |---------|-----------|
 | Card | Controller SD (`$Files/ListGcode`, which lists G-code files and folders) or Display SD (files ending in `.gcode`, `.gc`, `.nc`, `.ngc`, `.tap`, and folders). **New job** (M8): the generators, each opening its form, greyed out while a job runs or with no display SD ([10](10-new-jobs.md)); the picker reopens on it when it was used last (D114). **OneDrive** (M9): the inbox, the app's OneDrive folder, newest first with each file's age; Sign in on the card until signed in ([05 §7](05-file-workflow.md#7-the-onedrive-inbox-m9-d119)) |
 | List | Folders first, then files, each by name A to Z (D49); OneDrive: files only, newest first (D119). Tap a folder to open it; tap a file to choose it and close the picker. Opens in the folder last used, for the session |
-| Up / Close | Parent folder / back to Job without changing the choice |
+| Up / Close | Parent folder / back to Job without changing the choice. Shown as icons beside the path, which the four cards leave narrow (M9); hidden on OneDrive and New job |
 | Delete (trash) | Asks "Delete <name> from <card>?" with Delete and Cancel (D50), then deletes and refreshes the list. Controller: `$SD/Delete=<path>`. Not offered while a job runs (S3) |
 | Errors | Controller offline: the controller card says so and offers the display SD. A list that fails shows the reason in place of the list |
 
