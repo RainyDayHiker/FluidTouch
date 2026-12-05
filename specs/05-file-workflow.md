@@ -129,5 +129,52 @@ OneDrive exists, so option A is the fallback if spike S5 shows B is not practica
 
 ## 6. PC side
 
-Independent of the inbox choice, the G-code Editor can gain "Save to CNC inbox" (save a
-copy into the inbox folder), so rotated or checked files land in the right place. **Q4**
+The G-code Editor gains "Save to CNC inbox" (D120): it saves a copy into the PC's synced
+OneDrive folder, `OneDrive\Apps\LowRider Touch`, remembering that folder, and the OneDrive
+client on the PC uploads it. No Microsoft sign-in in the editor. Built in CNC-Tools.
+
+## 7. The OneDrive inbox (M9, D119)
+
+**The card.** Job's picker gets a fourth card: Controller SD | Display SD | **OneDrive** |
+New job. It reopens on whatever was used last, OneDrive included (D114).
+
+**Signed out.** The card shows, in place of the list, "Sign in to OneDrive to see the files
+saved to `OneDrive\Apps\LowRider Touch`." and a Sign in button. Sign in asks Microsoft for a
+code and shows it as in S5: the address, the code in large type and a QR code of the address,
+with Cancel; the display waits for the code to be entered on a phone, then lists the folder.
+The refresh token is kept in NVS; a sign-in lasts while the display is used at least every
+90 days or so (Microsoft's rule, Q2).
+
+**The list.** Files in the app folder, **newest first** (not A to Z as the cards, D49), each
+with its size and how long ago it was saved: "5 min ago", "3 h ago", "2 days ago". The age is
+counted from the time in Microsoft's reply (its `Date` header), so the display needs no clock
+or time zone. Only G-code files are listed (the Display SD card's extensions: `.gcode`, `.gc`,
+`.nc`, `.ngc`, `.tap`); folders are not shown (flat, D115). The list is fetched each time the
+card is shown, with "Loading the list..." meanwhile; the access token is kept for its hour, so
+only the first fetch after that also refreshes it.
+
+**Choosing a file** downloads it into the working folder, as a Controller SD file is (D72):
+"Downloading <name>: N%" in the file line, then the preview. The file line then reads
+`<size>     OneDrive`. Use this job uploads it to the controller as usual. A file chosen
+again is downloaded again (OneDrive may hold a newer one of the same name).
+
+**Delete** (trash) asks "Delete <name> from OneDrive?" (D50) and deletes it in the app
+folder (it goes to OneDrive's recycle bin). Nothing is moved or deleted automatically.
+
+**While a job runs** the card behaves as the others: listing and choosing work (the next job
+can be lined up during a cut), delete is not offered.
+
+**Errors**, in place of the list: no WiFi ("The display isn't on WiFi."), no internet or
+Microsoft not answering ("OneDrive didn't answer: <reason>."), the sign-in refused or expired
+(back to Sign in, with "The sign-in has expired. Sign in again."). A download that fails
+leaves the earlier choice as it was and says why.
+
+**Settings.** A OneDrive section on Settings > Tools: "Signed in" or "Not signed in", and
+Sign out (clears the refresh token; the card then shows Sign in). The S5 test button goes.
+
+**Flicker** while a file downloads (Q28): accepted for now; looked at again once the inbox
+runs on the real screens.
+
+**Memory.** mbedTLS from PSRAM (D117); internal RAM dips by about 20 KB during a download
+(S5). One connection is opened per request, as in S5; keeping one open is an optimisation for
+later (each opening costs 1.4 to 2.2 s).

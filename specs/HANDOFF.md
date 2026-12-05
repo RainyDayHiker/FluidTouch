@@ -25,8 +25,8 @@ own OneDrive folder (D115); S5 runs as Settings > Tools > OneDrive test, device 
 with a PC check, `specs/spikes/s5_onedrive.py`. Written and built; the test screen is checked
 in the simulator (which has no HTTPS). The app is registered; the PC check and the device
 test passed (06, S5 results): **the inbox is OneDrive directly (D118)**, with mbedTLS in PSRAM
-(D117). Open: the display flickers during a download (Q28). Next: design the inbox itself
-(05; the rest of M9 in 08).
+(D117). Open: the display flickers during a download (Q28). The inbox is specified in 05 §7
+(D119; the editor's side D120). Next: build it on `lrt/m9-inbox`; the rest of M9 in 08.
 
 **After M9:** M10 (battery gauge, [12](12-battery.md)) once Jeffrey has fitted it and run its
 hardware check (12 §6). The temporary machine picker (D57)
