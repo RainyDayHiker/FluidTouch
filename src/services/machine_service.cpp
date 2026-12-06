@@ -1,4 +1,6 @@
 #include "services/machine_service.h"
+#include <string.h>
+#include <strings.h>
 #include <WiFi.h>
 #include <ESPmDNS.h>
 #include "core/display_driver.h"
@@ -55,6 +57,21 @@ void copyText(char *out, size_t outLen, const char *text) {
     strncpy(out, text, outLen - 1);
     out[outLen - 1] = '\0';
 }
+
+// Has text part, in any case?
+bool containsNoCase(const char *text, const char *part) {
+    size_t n = strlen(part);
+    for (; *text; text++) {
+        if (strncasecmp(text, part, n) == 0) return true;
+    }
+    return false;
+}
+
+// FluidNC's answer to the display setting its status reports ("Websocket auto report interval
+// set to 250 ms"; the fake's "Report/Interval=250"): sent at every connection, of no use (D125)
+bool isReportIntervalReply(const char *text) {
+    return containsNoCase(text, "auto report interval") || containsNoCase(text, "Report/Interval");
+}
 }  // namespace
 
 void MachineService::ownReply(const char *line) { copyText(ownReplyText, sizeof(ownReplyText), line); }
@@ -65,7 +82,7 @@ const char *MachineService::message() {
         copyText(seenMessage, sizeof(seenMessage), raw);
         // The client stored the error line of a listing the display asked for itself: the
         // message before it stays (e.g. a prompt's text during a cut)
-        bool own = ownReplyText[0] && strcmp(raw, ownReplyText) == 0;
+        bool own = (ownReplyText[0] && strcmp(raw, ownReplyText) == 0) || isReportIntervalReply(raw);
         if (own) {
             Serial.printf("MachineService: %s answers the display's own command; not shown\n", raw);
         } else {

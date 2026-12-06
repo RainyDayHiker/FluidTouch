@@ -4,7 +4,6 @@
 #include "app/frame.h"
 #include "app/ui_mode.h"
 #include "app/widgets.h"
-#include "app/screens/draw_test.h"
 #include "app/version.h"
 #include "config.h"
 #include "core/power_manager.h"
@@ -236,7 +235,6 @@ void onSlot(lv_event_t *e) {
 
 void createMachinePage(lv_obj_t *page) {
     section(page, 0, "Machine in use");
-    label(page, 170, 4, FONT_SMALL, UITheme::TEXT_MEDIUM, "Temporary, for development (D57)");
     for (int i = 0; i < MAX_MACHINES; i++) {
         slotButtons[i] = button(page, i * 148, 30, 140, 56, "", FONT_CHOICE, onSlot, (void *)(intptr_t)i);
         lv_obj_t *l = lv_obj_get_child(slotButtons[i], 0);
@@ -597,7 +595,6 @@ void onRestart(lv_event_t *) {
     UiMode::restartInto(UiMode::APP);
 }
 
-void onDrawTest(lv_event_t *) { DrawTest::open(screenParent); }
 
 // Settings backup (03 §6.1, D121): Back up and Restore, and what the file on the SD holds
 lv_obj_t *backupButton;
@@ -699,6 +696,11 @@ void showDrive() {
     setEnabled(driveSignOut, a == OneDriveService::SIGNED_IN && !OneDriveService::busy());
 }
 
+// Under the terminal: OneDrive to About. At LOWER_Y_EMPTY until a command has been sent, so the
+// six empty reply lines don't leave a gap
+const int LOWER_Y_EMPTY = 92, LOWER_Y_LINES = 232;
+lv_obj_t *lower;
+
 // The terminal (D105): a line typed here goes to FluidNC as it is; its replies below
 char termCommand[TerminalService::COMMAND_LEN + 1] = "";
 lv_obj_t *termSend;
@@ -719,6 +721,9 @@ void showTerminal() {
     setEnabled(termSend, TerminalService::canSend());
     if (termShownGen == TerminalService::generation()) return;
     termShownGen = TerminalService::generation();
+    bool any = false;
+    for (int i = 0; i < TerminalService::LINES; i++) any |= TerminalService::line(i)[0] != '\0';
+    lv_obj_set_y(lower, any ? LOWER_Y_LINES : LOWER_Y_EMPTY);
     for (int i = 0; i < TerminalService::LINES; i++) {
         const char *t = TerminalService::line(i);
         setText(termLines[i], t);
@@ -728,32 +733,63 @@ void showTerminal() {
     }
 }
 
+// Development (D124): Position log and Library tests, in a fold that is closed whenever
+// Settings opens; About moves down when it is open
+const int DEV_Y = 352, DEV_BOX_Y = DEV_Y + 50, DEV_BOX_H = 236;
+lv_obj_t *devFold;
+lv_obj_t *devBox;
+lv_obj_t *aboutTitle;
+bool devOpen = false;
+
+void showDevFold() {
+    setText(lv_obj_get_child(devFold, 0), devOpen ? LV_SYMBOL_DOWN "  Development" : LV_SYMBOL_RIGHT "  Development");
+    if (devOpen) {
+        lv_obj_clear_flag(devBox, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(devBox, LV_OBJ_FLAG_HIDDEN);
+    }
+    int y = (devOpen ? DEV_BOX_Y + DEV_BOX_H : DEV_Y + 56) + 12;
+    lv_obj_set_y(aboutTitle, y);
+    lv_obj_set_y(aboutText, y + 30);
+}
+
+void onDevFold(lv_event_t *) {
+    devOpen = !devOpen;
+    showDevFold();
+}
+
 void createToolsPage(lv_obj_t *page) {
-    button(page, 0, 0, 280, 56, "Restart into classic UI", FONT_MID, onRestartClassic);
-    button(page, 292, 0, 132, 56, "Restart", FONT_MID, onRestart);
-    // Spike S2 (specs/06-test-and-spikes.md); goes away with the real preview
-    button(page, 436, 0, 160, 56, "Draw test", FONT_MID, onDrawTest);
+    section(page, 0, "Terminal");
+    Field &cmd = addField(page, 0, 30, CONTENT_W - 152, 52, "Command for FluidNC", nullptr);
+    cmd.kind = Field::TEXT;
+    cmd.text = termCommand;
+    cmd.maxLen = TerminalService::COMMAND_LEN;
+    cmd.empty = "Tap to type a command";
+    showField(cmd);
+    termSend = button(page, CONTENT_W - 140, 30, 140, 52, "Send", FONT_MID, onTermSend);
+    for (int i = 0; i < TerminalService::LINES; i++) {
+        termLines[i] = label(page, 0, 92 + i * 20, FONT_SMALL, UITheme::TEXT_LIGHT, "");
+        lv_obj_set_width(termLines[i], CONTENT_W);
+        lv_label_set_long_mode(termLines[i], LV_LABEL_LONG_DOT);
+    }
+    termShownGen = TerminalService::generation() - 1;
 
-    section(page, 76, "Position log");
-    posLogButtons[0] = button(page, 0, 106, 100, 52, "Off", FONT_MID, onPosLog, (void *)0);
-    posLogButtons[1] = button(page, 108, 106, 100, 52, "On", FONT_MID, onPosLog, (void *)1);
-    posLogStatus = label(page, 224, 122, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
-    lv_obj_set_width(posLogStatus, CONTENT_W - 224);
-    lv_label_set_long_mode(posLogStatus, LV_LABEL_LONG_DOT);
+    lower = lv_obj_create(page);
+    lv_obj_remove_style_all(lower);
+    lv_obj_set_pos(lower, 0, LOWER_Y_EMPTY);
+    lv_obj_set_size(lower, CONTENT_W, LV_SIZE_CONTENT);
+    lv_obj_clear_flag(lower, LV_OBJ_FLAG_SCROLLABLE);
 
-    section(page, 178, "Library tests");
-    testButton = button(page, 0, 208, 140, 52, "Run", FONT_MID, onRunTests);
-    testStatus = label(page, 156, 208, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
-    lv_obj_set_width(testStatus, CONTENT_W - 156);
-    lv_label_set_long_mode(testStatus, LV_LABEL_LONG_WRAP);
-    testFailure = label(page, 156, 248, FONT_SMALL, UITheme::STATE_ALARM, "");
-    lv_obj_set_width(testFailure, CONTENT_W - 156);
-    lv_label_set_long_mode(testFailure, LV_LABEL_LONG_DOT);
+    section(lower, 0, "OneDrive");
+    driveStatus = label(lower, 0, 46, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
+    lv_obj_set_width(driveStatus, CONTENT_W - 156);
+    lv_label_set_long_mode(driveStatus, LV_LABEL_LONG_WRAP);
+    driveSignOut = button(lower, CONTENT_W - 140, 30, 140, 52, "Sign out", FONT_MID, onDriveSignOut);
 
-    section(page, 280, "Settings backup");
-    backupButton = button(page, 0, 310, 160, 52, "Back up", FONT_MID, onBackUp);
-    restoreButton = button(page, 172, 310, 160, 52, "Restore", FONT_MID, onRestore);
-    backupStatus = label(page, 0, 372, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
+    section(lower, 102, "Settings backup");
+    backupButton = button(lower, 0, 132, 160, 52, "Back up", FONT_MID, onBackUp);
+    restoreButton = button(lower, 172, 132, 160, 52, "Restore", FONT_MID, onRestore);
+    backupStatus = label(lower, 0, 194, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
     lv_obj_set_width(backupStatus, CONTENT_W);
     lv_label_set_long_mode(backupStatus, LV_LABEL_LONG_WRAP);
 
@@ -764,31 +800,44 @@ void createToolsPage(lv_obj_t *page) {
     backupGo = button(backupDialog, 16, 218, 256, 56, "Restore", FONT_BIG, onBackupGo);
     button(backupDialog, 288, 218, 256, 56, "Cancel", FONT_BIG, onBackupCancel);
 
-    section(page, 424, "OneDrive");
-    driveStatus = label(page, 0, 470, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
-    lv_obj_set_width(driveStatus, CONTENT_W - 156);
-    lv_label_set_long_mode(driveStatus, LV_LABEL_LONG_WRAP);
-    driveSignOut = button(page, CONTENT_W - 140, 454, 140, 52, "Sign out", FONT_MID, onDriveSignOut);
+    section(lower, 246, "Restart");
+    button(lower, 0, 276, 280, 56, "Restart into classic UI", FONT_MID, onRestartClassic);
+    button(lower, 292, 276, 132, 56, "Restart", FONT_MID, onRestart);
 
-    section(page, 526, "Terminal");
-    Field &cmd = addField(page, 0, 556, CONTENT_W - 152, 52, "Command for FluidNC", nullptr);
-    cmd.kind = Field::TEXT;
-    cmd.text = termCommand;
-    cmd.maxLen = TerminalService::COMMAND_LEN;
-    cmd.empty = "Tap to type a command";
-    showField(cmd);
-    termSend = button(page, CONTENT_W - 140, 556, 140, 52, "Send", FONT_MID, onTermSend);
-    for (int i = 0; i < TerminalService::LINES; i++) {
-        termLines[i] = label(page, 0, 618 + i * 20, FONT_SMALL, UITheme::TEXT_LIGHT, "");
-        lv_obj_set_width(termLines[i], CONTENT_W);
-        lv_label_set_long_mode(termLines[i], LV_LABEL_LONG_DOT);
-    }
-    termShownGen = TerminalService::generation() - 1;
+    devFold = button(lower, 0, DEV_Y, CONTENT_W, 44, "", FONT_BIG, onDevFold);
+    lv_obj_set_style_bg_opa(devFold, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_shadow_width(devFold, 0, 0);
+    lv_obj_t *foldLabel = lv_obj_get_child(devFold, 0);
+    lv_obj_align(foldLabel, LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_set_style_text_color(foldLabel, UITheme::ACCENT_SECONDARY, 0);
 
-    section(page, 750, "About");
-    aboutText = label(page, 0, 780, FONT_MID, UITheme::TEXT_LIGHT, "");
+    devBox = lv_obj_create(lower);
+    lv_obj_remove_style_all(devBox);
+    lv_obj_set_pos(devBox, 0, DEV_BOX_Y);
+    lv_obj_set_size(devBox, CONTENT_W, DEV_BOX_H);
+    lv_obj_clear_flag(devBox, LV_OBJ_FLAG_SCROLLABLE);
+
+    label(devBox, 0, 0, FONT_MID, UITheme::TEXT_LIGHT, "Position log");
+    posLogButtons[0] = button(devBox, 0, 30, 100, 52, "Off", FONT_MID, onPosLog, (void *)0);
+    posLogButtons[1] = button(devBox, 108, 30, 100, 52, "On", FONT_MID, onPosLog, (void *)1);
+    posLogStatus = label(devBox, 224, 46, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
+    lv_obj_set_width(posLogStatus, CONTENT_W - 224);
+    lv_label_set_long_mode(posLogStatus, LV_LABEL_LONG_DOT);
+
+    label(devBox, 0, 104, FONT_MID, UITheme::TEXT_LIGHT, "Library tests");
+    testButton = button(devBox, 0, 134, 140, 52, "Run", FONT_MID, onRunTests);
+    testStatus = label(devBox, 156, 134, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
+    lv_obj_set_width(testStatus, CONTENT_W - 156);
+    lv_label_set_long_mode(testStatus, LV_LABEL_LONG_WRAP);
+    testFailure = label(devBox, 156, 174, FONT_SMALL, UITheme::STATE_ALARM, "");
+    lv_obj_set_width(testFailure, CONTENT_W - 156);
+    lv_label_set_long_mode(testFailure, LV_LABEL_LONG_DOT);
+
+    aboutTitle = section(lower, 0, "About");
+    aboutText = label(lower, 0, 0, FONT_MID, UITheme::TEXT_LIGHT, "");
     lv_obj_set_width(aboutText, CONTENT_W);
     lv_obj_set_style_text_line_space(aboutText, 6, 0);
+    showDevFold();
 }
 
 void showAbout() {
@@ -980,6 +1029,8 @@ void SettingsScreen::create(lv_obj_t *parent) {
 
 void SettingsScreen::onShow() {
     // What was saved last time, closed up and as stored
+    devOpen = false;
+    showDevFold();
     loadDrafts();
     showMachine();
     showJogPage();

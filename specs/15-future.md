@@ -46,4 +46,4 @@ warning is enough for now (2026-12-06, Jeffrey).
 | Move (shift the job in X and Y) | D70; 03 §3 | Waits until it is a G-code Editor feature with a device contract |
 | Travel X/Y/Z settings | 03 §6 | Comes with the Move screen, the first thing to use them |
 | The display flickering, most during a OneDrive download | Q28 | Left for later; Q28 lists what to try, in order |
-| "Save to CNC inbox" in the G-code Editor | D120; 05 §6 | Belongs to CNC-Tools; handed over there (2026-12-06) |
+| "Save to CNC inbox" in the G-code Editor | D120; 05 §6 | Done in CNC-Tools (2026-12-06) |

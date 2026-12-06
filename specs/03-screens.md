@@ -26,7 +26,7 @@ second (D39), then a column with WiFi on the first row and the battery on the se
 |---------|-----------|
 | State | IDLE, RUN, HOLD, JOG, HOME, ALARM, OFFLINE; colour coded |
 | Position | Work position and machine position, both always visible, in the status bar |
-| Message | The last `[MSG:...]` from FluidNC, as in the classic UI's message box; it stays until the next one. An `error:` reply to a command the display sent on its own (a listing) is not shown (D99). While Run follows a running job, a message from the file is replaced by the file's message at the tool ([11 §6](11-preview.md#6-run-following-the-tool-d79), D92). A notice of the display's own (e.g. "Wait for the jog to finish.") is shown there in amber for 5 s, or until FluidNC sends a message (D38, D39) |
+| Message | The last `[MSG:...]` from FluidNC, as in the classic UI's message box; it stays until the next one. An `error:` reply to a command the display sent on its own (a listing) is not shown (D99), nor FluidNC's reply to the display setting its status reports, "Websocket auto report interval set to 250 ms" (D125). While Run follows a running job, a message from the file is replaced by the file's message at the tool ([11 §6](11-preview.md#6-run-following-the-tool-d79), D92). A notice of the display's own (e.g. "Wait for the jog to finish.") is shown there in amber for 5 s, or until FluidNC sends a message (D38, D39) |
 | STOP | Jogging: jog cancel. Otherwise feed hold (`!`), which FluidNC ignores when idle. Always enabled. Resume is only on the Run screen, so it can't be hit by habit. The button is 104 x 52; its touch area extends 10 px beyond it on every side. The 104 x 40 button in the 48 px bar was checked on the device: good |
 | Battery | Under the WiFi icon: the battery's level in five steps, a charge symbol while charging, amber at 20% and under, red at 10% and under; nothing when no fuel gauge is fitted ([12 §4](12-battery.md#4-the-battery-icon), D96) |
 | Alarm banner | Replaces the status bar: alarm text + Unlock (`$X`). On every screen |
@@ -291,10 +291,10 @@ refused on OK with the range in red. Text (names, WiFi, address) opens a keyboar
 
 | Page | Contents |
 |------|----------|
-| Machine | Machine picker (temporary, D57): the four classic slots by name, marked "(empty)" or "(not WiFi)". For the chosen slot: name, WiFi network, WiFi password (shown as stars), FluidNC address, port. An empty slot can be chosen and filled in here; it becomes a WiFi machine with classic's jog and probe defaults. A machine with no name is called "Machine N" in messages. Saving a change of slot, WiFi or address reconnects at once (the name alone does not). Greyed out while a job runs, so the connection can't be changed under it |
+| Machine | Machine picker (D57, kept as a feature, D124): the four classic slots by name, marked "(empty)" or "(not WiFi)". For the chosen slot: name, WiFi network, WiFi password (shown as stars), FluidNC address, port. An empty slot can be chosen and filled in here; it becomes a WiFi machine with classic's jog and probe defaults. A machine with no name is called "Machine N" in messages. Saving a change of slot, WiFi or address reconnects at once (the name alone does not). Greyed out while a job runs, so the connection can't be changed under it |
 | Jog & Probe | XY step at start and Z step at start: the step lists as buttons; the one tapped is the step Setup starts with. The lists themselves are not changed here (D58). XY jog feed, Z jog feed, joystick feed at full deflection, each with - and + buttons beside the value that change it by 100 mm/min; tapping the value opens the keypad. Probe feed, probe maximum distance, probe back-off. Laser offset X and Y (laser crosshair to bit, D11). Setup picks up new values the next time it is shown; the step chosen there goes back to the start step |
 | Display | Brightness: a slider from 25 to 100% in steps of 5. Dimming goes to a quarter of the brightness, at least 5% (stored in classic's `pm_dim_bri`; classic's own Power page rounds both up to its choices) (D58). Dim after: off, 15, 30, 45 s, 1 min, 90 s, 2, 5 min. Screen off after: off, 1, 2, 5, 10, 15, 30, 60 min. Deep sleep after: off, 5, 10, 15, 30, 60, 90 min. Rotate 180: off/on. Same keys and choices as classic Settings > Power and General. Brightness changes while the slider moves; the timers follow classic's rules (screen off at least 10 s after dim, deep sleep at least 60 s after screen off), and a choice that breaks them moves the later timer, and later choices that would break them are greyed out. Rotation takes effect after a restart, which the page says |
-| Tools | Restart into classic UI, Restart, Draw test (spike S2, goes with M5). Position log: Off / On (D62), with the last log's file name and rows, or why it stopped. Settings backup: Back up and Restore (§6.1, D121). Library tests: Run, with progress, then the summary and the first failure; greyed out while it runs or a job runs (D73, [04 §2](04-gcode-library.md#2-the-device-test-suite)). Terminal: a command field and Send, the last 6 lines under them (the sent line, then FluidNC's replies); Send greyed out offline and during a job (D105). About: the LowRider Touch version as on the splash (D104), the build date and FluidTouch version, FluidNC address and version, display IP and WiFi signal, free RAM and PSRAM, time since start, and the battery: percent, voltage, and charging or the discharge rate, or "No battery gauge found" ([12 §4](12-battery.md#4-the-battery-icon)) |
+| Tools | In this order (D124). Terminal: a command field and Send, the last 6 lines under them (the sent line, then FluidNC's replies), their space left out until a command has been sent (D124); Send greyed out offline and during a job (D105). OneDrive: signed in or not, Sign out (05 §7). Settings backup: Back up and Restore (§6.1, D121). Restart: Restart into classic UI, Restart. **Development**, a fold closed whenever Settings opens: Position log: Off / On (D62), with the last log's file name and rows, or why it stopped; Library tests: Run, with progress, then the summary and the first failure; greyed out while it runs or a job runs (D73, [04 §2](04-gcode-library.md#2-the-device-test-suite)). About, under the fold: the LowRider Touch version as on the splash (D104), the build date and FluidTouch version, FluidNC address and version, display IP and WiFi signal, free RAM and PSRAM, time since start, and the battery: percent, voltage, and charging or the discharge rate, or "No battery gauge found" ([12 §4](12-battery.md#4-the-battery-icon)) |
 
 The spec's earlier Files page (file manager, copy to controller, inbox address) is not
 built: the Job picker lists and deletes on both cards, "Use this job" copies to the
@@ -323,7 +323,8 @@ new-job values (already a file on the same SD, 10 §5).
 **Tools > Settings backup** has **Back up** and **Restore**, with a line under them: what the
 file on the SD holds ("Backup on the display SD: Shapeoko at 192.168.1.50, 9 macros, made by
 lrt-m9."), "No backup on the display SD." or why it can't be read. The display has no clock, so
-the file shows no date.
+the file shows no date. Looking at the file mounts the display SD when nothing has yet (it isn't
+mounted at boot), as the Display SD card does; while an upload reads the card it says so.
 
 - **Back up** first saves what is on the Settings pages (as leaving Settings does), then writes
   the file. When one is there already it asks first: "Replace the backup on the display SD?"
@@ -338,6 +339,6 @@ the file shows no date.
   field allows is refused whole, with the reason, and nothing is written.
 - Both are greyed out while a job or a macro runs.
 
-State (2026-12-06): built on `lrt/m9-backup` and checked in the simulator (Back up, Replace,
-Restore with a changed network and with the same one, into an empty slot, a value out of range
-refused with nothing written); not on the device yet.
+State (2026-12-06): checked in the simulator (Back up, Replace, Restore with a changed network
+and with the same one, into an empty slot, a value out of range refused with nothing written)
+and on the device (Jeffrey, 2026-12-06): works.

@@ -269,8 +269,9 @@ The buttons on the left choose a page. Changes are saved when you leave the Sett
 To change a number, tap it and type the new value. A value out of range is refused, and
 the allowed range is shown in red.
 
-- **Machine**: the connection (name, WiFi, password, FluidNC address, port). The four
-  buttons at the top choose which of the classic UI's four machine slots to use. Greyed out
+- **Machine**: up to four machines, the buttons at the top (shared with the classic UI's
+  four machine slots). Tap one to use it, or an empty one to add a machine. Below them, the
+  chosen machine's connection: name, WiFi, password, FluidNC address, port. Greyed out
   while a job runs.
 - **Jog & Probe**:
   - the XY and Z steps that Setup starts with;
@@ -280,13 +281,13 @@ the allowed range is shown in red.
 - **Display**: brightness, and when to dim, switch off the screen, and go into deep sleep.
   Also **Rotate 180**, which takes effect after a restart.
 - **Tools**:
-  - **Restart into classic UI** and **Restart**.
-  - **Position log**: records every job's positions to the display's SD card, for checking
-    later.
-  - **Library tests**: checks that the G-code library works correctly on this display.
-  - **Settings backup** (see [Backing up the settings](#backing-up-the-settings)).
-  - **OneDrive**: whether the display is signed in, with **Sign out**.
   - **Terminal**: sends one command to FluidNC and shows the replies.
+  - **OneDrive**: whether the display is signed in, with **Sign out**.
+  - **Settings backup** (see [Backing up the settings](#backing-up-the-settings)).
+  - **Restart into classic UI** and **Restart**.
+  - **Development**, closed until you tap it: **Position log** (records every job's
+    positions to the display's SD card) and **Library tests** (checks that the G-code
+    library works correctly on this display). You won't need these in normal use.
   - **About**: the version, the connection and the memory.
 
 ## The OneDrive inbox

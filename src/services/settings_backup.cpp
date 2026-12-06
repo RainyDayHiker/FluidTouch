@@ -1,5 +1,6 @@
 #include "services/settings_backup.h"
 #include "app/version.h"
+#include "services/file_service.h"
 #include "services/macro_service.h"
 #include "services/settings_service.h"
 #include <ArduinoJson.h>
@@ -79,8 +80,13 @@ struct Check {
 };
 
 bool readFile(Data &d, char *error, size_t errorLen) {
-    if (SD.cardType() == CARD_NONE) {
+    // Mounts the card if nothing has yet (it isn't mounted at boot without the auto-import)
+    if (!FileService::displayCardReady()) {
         snprintf(error, errorLen, "No SD card in the display.");
+        return false;
+    }
+    if (FileService::displayCardBusy()) {  // the upload task reads the card: one user at a time
+        snprintf(error, errorLen, "The display SD is busy with an upload. Try again after it.");
         return false;
     }
     File f = SD.open(SettingsBackup::PATH, FILE_READ);
@@ -202,8 +208,13 @@ SettingsBackup::Info SettingsBackup::describe() {
 }
 
 bool SettingsBackup::backUp(char *error, size_t errorLen) {
-    if (SD.cardType() == CARD_NONE) {
+    // Mounts the card if nothing has yet (it isn't mounted at boot without the auto-import)
+    if (!FileService::displayCardReady()) {
         snprintf(error, errorLen, "No SD card in the display.");
+        return false;
+    }
+    if (FileService::displayCardBusy()) {  // the upload task reads the card: one user at a time
+        snprintf(error, errorLen, "The display SD is busy with an upload. Try again after it.");
         return false;
     }
     JsonDocument doc;
