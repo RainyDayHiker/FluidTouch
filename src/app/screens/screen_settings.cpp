@@ -12,7 +12,9 @@
 #include "services/job_service.h"
 #include "services/position_log.h"
 #include "services/machine_service.h"
+#include "services/macro_service.h"
 #include "services/onedrive_service.h"
+#include "services/settings_backup.h"
 #include "services/settings_service.h"
 #include "services/terminal_service.h"
 #include "ui/ui_theme.h"
@@ -597,6 +599,89 @@ void onRestart(lv_event_t *) {
 
 void onDrawTest(lv_event_t *) { DrawTest::open(screenParent); }
 
+// Settings backup (03 §6.1, D121): Back up and Restore, and what the file on the SD holds
+lv_obj_t *backupButton;
+lv_obj_t *restoreButton;
+lv_obj_t *backupStatus;
+lv_obj_t *backupDialog;
+lv_obj_t *backupText;
+lv_obj_t *backupGo;
+SettingsBackup::Info backupInfo;
+bool backupRestoring = false;  // the dialog asks about Restore, else about replacing
+
+bool backupBusy() { return MachineService::jobActive() || MacroService::active(); }
+
+// read: look at the file again (on showing Tools and after Back up)
+void showBackup(bool read) {
+    if (read) backupInfo = SettingsBackup::describe();
+    setText(backupStatus, backupInfo.line);
+    setTextColor(backupStatus, backupInfo.present && !backupInfo.ok ? UITheme::STATE_ALARM : UITheme::TEXT_MEDIUM);
+    setEnabled(backupButton, !backupBusy());
+    setEnabled(restoreButton, !backupBusy() && backupInfo.ok);
+}
+
+void backUpNow() {
+    char error[120];
+    if (SettingsBackup::backUp(error, sizeof(error))) {
+        Frame::notice("Settings backed up to /lrt/settings.json.");
+    } else {
+        Frame::notice(error);
+    }
+    showBackup(true);
+}
+
+void askBackup(bool restoring, const char *text, const char *go) {
+    backupRestoring = restoring;
+    setText(backupText, text);
+    setText(lv_obj_get_child(backupGo, 0), go);
+    showDialog(backupDialog, true);
+}
+
+void onBackUp(lv_event_t *) {
+    if (backupBusy()) return;
+    saveAll();  // what is on the pages, as leaving Settings does
+    showBackup(true);
+    if (backupInfo.present) {
+        askBackup(false, "Replace the backup on the display SD?", "Replace");
+    } else {
+        backUpNow();
+    }
+}
+
+void onRestore(lv_event_t *) {
+    if (backupBusy()) return;
+    showBackup(true);
+    if (!backupInfo.ok) {
+        Frame::notice(backupInfo.line);
+        return;
+    }
+    char text[400];
+    snprintf(text, sizeof(text), "Restore the settings from the display SD? The display restarts.\n\n%s%s",
+             backupInfo.line,
+             backupInfo.hasMachine && !backupInfo.passwordKept
+                 ? "\n\nThe WiFi password isn't in the backup: type it on Settings > Machine after the restart."
+                 : "");
+    askBackup(true, text, "Restore");
+}
+
+void onBackupCancel(lv_event_t *) { showDialog(backupDialog, false); }
+
+void onBackupGo(lv_event_t *) {
+    showDialog(backupDialog, false);
+    if (!backupRestoring) {
+        backUpNow();
+        return;
+    }
+    char error[120];
+    if (!SettingsBackup::restore(error, sizeof(error))) {
+        Frame::notice(error);
+        showBackup(true);
+        return;
+    }
+    // No saveAll(): the pages' drafts are older than what was just restored
+    UiMode::restartInto(UiMode::APP);
+}
+
 // OneDrive (05 §7): signed in or not, and Sign out; the sign-in itself is on Job's OneDrive card
 lv_obj_t *driveStatus;
 lv_obj_t *driveSignOut;
@@ -665,29 +750,43 @@ void createToolsPage(lv_obj_t *page) {
     lv_obj_set_width(testFailure, CONTENT_W - 156);
     lv_label_set_long_mode(testFailure, LV_LABEL_LONG_DOT);
 
-    section(page, 280, "OneDrive");
-    driveStatus = label(page, 0, 326, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
+    section(page, 280, "Settings backup");
+    backupButton = button(page, 0, 310, 160, 52, "Back up", FONT_MID, onBackUp);
+    restoreButton = button(page, 172, 310, 160, 52, "Restore", FONT_MID, onRestore);
+    backupStatus = label(page, 0, 372, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
+    lv_obj_set_width(backupStatus, CONTENT_W);
+    lv_label_set_long_mode(backupStatus, LV_LABEL_LONG_WRAP);
+
+    backupDialog = dialog(screenParent, 560, 290);
+    backupText = label(backupDialog, 16, 16, FONT_MID, UITheme::TEXT_LIGHT, "");
+    lv_obj_set_width(backupText, 528);
+    lv_label_set_long_mode(backupText, LV_LABEL_LONG_WRAP);
+    backupGo = button(backupDialog, 16, 218, 256, 56, "Restore", FONT_BIG, onBackupGo);
+    button(backupDialog, 288, 218, 256, 56, "Cancel", FONT_BIG, onBackupCancel);
+
+    section(page, 424, "OneDrive");
+    driveStatus = label(page, 0, 470, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
     lv_obj_set_width(driveStatus, CONTENT_W - 156);
     lv_label_set_long_mode(driveStatus, LV_LABEL_LONG_WRAP);
-    driveSignOut = button(page, CONTENT_W - 140, 310, 140, 52, "Sign out", FONT_MID, onDriveSignOut);
+    driveSignOut = button(page, CONTENT_W - 140, 454, 140, 52, "Sign out", FONT_MID, onDriveSignOut);
 
-    section(page, 382, "Terminal");
-    Field &cmd = addField(page, 0, 412, CONTENT_W - 152, 52, "Command for FluidNC", nullptr);
+    section(page, 526, "Terminal");
+    Field &cmd = addField(page, 0, 556, CONTENT_W - 152, 52, "Command for FluidNC", nullptr);
     cmd.kind = Field::TEXT;
     cmd.text = termCommand;
     cmd.maxLen = TerminalService::COMMAND_LEN;
     cmd.empty = "Tap to type a command";
     showField(cmd);
-    termSend = button(page, CONTENT_W - 140, 412, 140, 52, "Send", FONT_MID, onTermSend);
+    termSend = button(page, CONTENT_W - 140, 556, 140, 52, "Send", FONT_MID, onTermSend);
     for (int i = 0; i < TerminalService::LINES; i++) {
-        termLines[i] = label(page, 0, 474 + i * 20, FONT_SMALL, UITheme::TEXT_LIGHT, "");
+        termLines[i] = label(page, 0, 618 + i * 20, FONT_SMALL, UITheme::TEXT_LIGHT, "");
         lv_obj_set_width(termLines[i], CONTENT_W);
         lv_label_set_long_mode(termLines[i], LV_LABEL_LONG_DOT);
     }
     termShownGen = TerminalService::generation() - 1;
 
-    section(page, 606, "About");
-    aboutText = label(page, 0, 636, FONT_MID, UITheme::TEXT_LIGHT, "");
+    section(page, 750, "About");
+    aboutText = label(page, 0, 780, FONT_MID, UITheme::TEXT_LIGHT, "");
     lv_obj_set_width(aboutText, CONTENT_W);
     lv_obj_set_style_text_line_space(aboutText, 6, 0);
 }
@@ -825,6 +924,7 @@ void showPage(int page) {
         showPosLog();
         showTests();
         showDrive();
+        showBackup(true);
         showTerminal();
         aboutAtMs = millis();
     }
@@ -899,5 +999,6 @@ void SettingsScreen::update() {
         showPosLog();
         showTests();
         showDrive();
+        showBackup(false);
     }
 }

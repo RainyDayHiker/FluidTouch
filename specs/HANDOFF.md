@@ -27,8 +27,9 @@ in the simulator (which has no HTTPS). The app is registered; the PC check and t
 test passed (06, S5 results): **the inbox is OneDrive directly (D118)**, with mbedTLS in PSRAM
 (D117). The inbox (05 §7, D119; the editor's side D120) is built and **checked on the device**
 (05 §7 State, 2026-12-05). The flicker, a lot during a download, some in normal use, is left for
-later (Q28 has what to try). Then
-the rest of M9 in 08.
+later (Q28 has what to try). Settings backup (03 §6.1, D121) is built and checked in the
+simulator, not on the device. Flip with reverse cuts waits for CNC-Tools' C4
+(2026-12-06, Jeffrey). Next: the user guide (D122).
 
 **After M9:** M10 (battery gauge, [12](12-battery.md)) once Jeffrey has fitted it and run its
 hardware check (12 §6). The temporary machine picker (D57)

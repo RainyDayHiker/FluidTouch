@@ -294,9 +294,50 @@ refused on OK with the range in red. Text (names, WiFi, address) opens a keyboar
 | Machine | Machine picker (temporary, D57): the four classic slots by name, marked "(empty)" or "(not WiFi)". For the chosen slot: name, WiFi network, WiFi password (shown as stars), FluidNC address, port. An empty slot can be chosen and filled in here; it becomes a WiFi machine with classic's jog and probe defaults. A machine with no name is called "Machine N" in messages. Saving a change of slot, WiFi or address reconnects at once (the name alone does not). Greyed out while a job runs, so the connection can't be changed under it |
 | Jog & Probe | XY step at start and Z step at start: the step lists as buttons; the one tapped is the step Setup starts with. The lists themselves are not changed here (D58). XY jog feed, Z jog feed, joystick feed at full deflection, each with - and + buttons beside the value that change it by 100 mm/min; tapping the value opens the keypad. Probe feed, probe maximum distance, probe back-off. Laser offset X and Y (laser crosshair to bit, D11). Setup picks up new values the next time it is shown; the step chosen there goes back to the start step |
 | Display | Brightness: a slider from 25 to 100% in steps of 5. Dimming goes to a quarter of the brightness, at least 5% (stored in classic's `pm_dim_bri`; classic's own Power page rounds both up to its choices) (D58). Dim after: off, 15, 30, 45 s, 1 min, 90 s, 2, 5 min. Screen off after: off, 1, 2, 5, 10, 15, 30, 60 min. Deep sleep after: off, 5, 10, 15, 30, 60, 90 min. Rotate 180: off/on. Same keys and choices as classic Settings > Power and General. Brightness changes while the slider moves; the timers follow classic's rules (screen off at least 10 s after dim, deep sleep at least 60 s after screen off), and a choice that breaks them moves the later timer, and later choices that would break them are greyed out. Rotation takes effect after a restart, which the page says |
-| Tools | Restart into classic UI, Restart, Draw test (spike S2, goes with M5). Position log: Off / On (D62), with the last log's file name and rows, or why it stopped. Library tests: Run, with progress, then the summary and the first failure; greyed out while it runs or a job runs (D73, [04 §2](04-gcode-library.md#2-the-device-test-suite)). Terminal: a command field and Send, the last 6 lines under them (the sent line, then FluidNC's replies); Send greyed out offline and during a job (D105). About: the LowRider Touch version as on the splash (D104), the build date and FluidTouch version, FluidNC address and version, display IP and WiFi signal, free RAM and PSRAM, time since start, and the battery: percent, voltage, and charging or the discharge rate, or "No battery gauge found" ([12 §4](12-battery.md#4-the-battery-icon)) |
+| Tools | Restart into classic UI, Restart, Draw test (spike S2, goes with M5). Position log: Off / On (D62), with the last log's file name and rows, or why it stopped. Settings backup: Back up and Restore (§6.1, D121). Library tests: Run, with progress, then the summary and the first failure; greyed out while it runs or a job runs (D73, [04 §2](04-gcode-library.md#2-the-device-test-suite)). Terminal: a command field and Send, the last 6 lines under them (the sent line, then FluidNC's replies); Send greyed out offline and during a job (D105). About: the LowRider Touch version as on the splash (D104), the build date and FluidTouch version, FluidNC address and version, display IP and WiFi signal, free RAM and PSRAM, time since start, and the battery: percent, voltage, and charging or the discharge rate, or "No battery gauge found" ([12 §4](12-battery.md#4-the-battery-icon)) |
 
 The spec's earlier Files page (file manager, copy to controller, inbox address) is not
 built: the Job picker lists and deletes on both cards, "Use this job" copies to the
 controller, and the inbox address comes with M9. Travel X/Y/Z comes with the Move screen,
-which is the first thing to use it. Settings backup/restore is later (M9); the terminal is on Tools (D105).
+which is the first thing to use it. The terminal is on Tools (D105).
+
+### 6.1 Settings backup (M9, D121)
+
+One file on the display SD, `/lrt/settings.json`, holds every setting the new UI uses, so a
+display that was erased or replaced is set up again with one tap. Classic Settings > Backup
+(`/fluidtouch_settings.json`) stays as it is, for the classic UI.
+
+**In the file** (JSON, `"format": 1`, with the LowRider Touch version that wrote it):
+
+- The machine in use: its slot (D57), name, WiFi network, FluidNC address and port. **Not** the
+  WiFi password.
+- Jog: both step lists, the start steps, the XY and Z jog feeds, the joystick feed.
+- Probe: feed, maximum distance, back-off. The laser offset.
+- Display: brightness, dim after, screen off after, deep sleep after, rotate 180.
+- Position log on or off.
+- The 12 macros (D59), empty slots included.
+
+**Not in the file:** the WiFi password, the OneDrive sign-in, the other classic slots, the
+new-job values (already a file on the same SD, 10 §5).
+
+**Tools > Settings backup** has **Back up** and **Restore**, with a line under them: what the
+file on the SD holds ("Backup on the display SD: Shapeoko at 192.168.1.50, 9 macros, made by
+lrt-m9."), "No backup on the display SD." or why it can't be read. The display has no clock, so
+the file shows no date.
+
+- **Back up** first saves what is on the Settings pages (as leaving Settings does), then writes
+  the file. When one is there already it asks first: "Replace the backup on the display SD?"
+  Cancel / Replace. Then "Settings backed up to /lrt/settings.json."
+- **Restore** asks "Restore the settings from the display SD? The display restarts." with the
+  file's line, Cancel / Restore. It writes the values (only the keys that differ, D55) and
+  restarts into the new UI. The machine goes into the slot the file names, which becomes the
+  one in use; the slot's stored WiFi password is kept when the WiFi network is the same, else
+  emptied: the question then adds "The WiFi password isn't in the backup: type it on
+  Settings > Machine after the restart."
+  A file that can't be read, has another format, or a value outside the range its Settings
+  field allows is refused whole, with the reason, and nothing is written.
+- Both are greyed out while a job or a macro runs.
+
+State (2026-12-06): built on `lrt/m9-backup` and checked in the simulator (Back up, Replace,
+Restore with a changed network and with the same one, into an empty slot, a value out of range
+refused with nothing written); not on the device yet.
