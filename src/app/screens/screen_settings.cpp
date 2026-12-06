@@ -696,6 +696,11 @@ void showDrive() {
     setEnabled(driveSignOut, a == OneDriveService::SIGNED_IN && !OneDriveService::busy());
 }
 
+// Under the terminal: OneDrive to About. At LOWER_Y_EMPTY until a command has been sent, so the
+// six empty reply lines don't leave a gap
+const int LOWER_Y_EMPTY = 92, LOWER_Y_LINES = 232;
+lv_obj_t *lower;
+
 // The terminal (D105): a line typed here goes to FluidNC as it is; its replies below
 char termCommand[TerminalService::COMMAND_LEN + 1] = "";
 lv_obj_t *termSend;
@@ -716,6 +721,9 @@ void showTerminal() {
     setEnabled(termSend, TerminalService::canSend());
     if (termShownGen == TerminalService::generation()) return;
     termShownGen = TerminalService::generation();
+    bool any = false;
+    for (int i = 0; i < TerminalService::LINES; i++) any |= TerminalService::line(i)[0] != '\0';
+    lv_obj_set_y(lower, any ? LOWER_Y_LINES : LOWER_Y_EMPTY);
     for (int i = 0; i < TerminalService::LINES; i++) {
         const char *t = TerminalService::line(i);
         setText(termLines[i], t);
@@ -727,7 +735,7 @@ void showTerminal() {
 
 // Development (D124): Position log and Library tests, in a fold that is closed whenever
 // Settings opens; About moves down when it is open
-const int DEV_Y = 584, DEV_BOX_Y = DEV_Y + 50, DEV_BOX_H = 236;
+const int DEV_Y = 352, DEV_BOX_Y = DEV_Y + 50, DEV_BOX_H = 236;
 lv_obj_t *devFold;
 lv_obj_t *devBox;
 lv_obj_t *aboutTitle;
@@ -766,16 +774,22 @@ void createToolsPage(lv_obj_t *page) {
     }
     termShownGen = TerminalService::generation() - 1;
 
-    section(page, 232, "OneDrive");
-    driveStatus = label(page, 0, 278, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
+    lower = lv_obj_create(page);
+    lv_obj_remove_style_all(lower);
+    lv_obj_set_pos(lower, 0, LOWER_Y_EMPTY);
+    lv_obj_set_size(lower, CONTENT_W, LV_SIZE_CONTENT);
+    lv_obj_clear_flag(lower, LV_OBJ_FLAG_SCROLLABLE);
+
+    section(lower, 0, "OneDrive");
+    driveStatus = label(lower, 0, 46, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
     lv_obj_set_width(driveStatus, CONTENT_W - 156);
     lv_label_set_long_mode(driveStatus, LV_LABEL_LONG_WRAP);
-    driveSignOut = button(page, CONTENT_W - 140, 262, 140, 52, "Sign out", FONT_MID, onDriveSignOut);
+    driveSignOut = button(lower, CONTENT_W - 140, 30, 140, 52, "Sign out", FONT_MID, onDriveSignOut);
 
-    section(page, 334, "Settings backup");
-    backupButton = button(page, 0, 364, 160, 52, "Back up", FONT_MID, onBackUp);
-    restoreButton = button(page, 172, 364, 160, 52, "Restore", FONT_MID, onRestore);
-    backupStatus = label(page, 0, 426, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
+    section(lower, 102, "Settings backup");
+    backupButton = button(lower, 0, 132, 160, 52, "Back up", FONT_MID, onBackUp);
+    restoreButton = button(lower, 172, 132, 160, 52, "Restore", FONT_MID, onRestore);
+    backupStatus = label(lower, 0, 194, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
     lv_obj_set_width(backupStatus, CONTENT_W);
     lv_label_set_long_mode(backupStatus, LV_LABEL_LONG_WRAP);
 
@@ -786,18 +800,18 @@ void createToolsPage(lv_obj_t *page) {
     backupGo = button(backupDialog, 16, 218, 256, 56, "Restore", FONT_BIG, onBackupGo);
     button(backupDialog, 288, 218, 256, 56, "Cancel", FONT_BIG, onBackupCancel);
 
-    section(page, 478, "Restart");
-    button(page, 0, 508, 280, 56, "Restart into classic UI", FONT_MID, onRestartClassic);
-    button(page, 292, 508, 132, 56, "Restart", FONT_MID, onRestart);
+    section(lower, 246, "Restart");
+    button(lower, 0, 276, 280, 56, "Restart into classic UI", FONT_MID, onRestartClassic);
+    button(lower, 292, 276, 132, 56, "Restart", FONT_MID, onRestart);
 
-    devFold = button(page, 0, DEV_Y, CONTENT_W, 44, "", FONT_BIG, onDevFold);
+    devFold = button(lower, 0, DEV_Y, CONTENT_W, 44, "", FONT_BIG, onDevFold);
     lv_obj_set_style_bg_opa(devFold, LV_OPA_TRANSP, 0);
     lv_obj_set_style_shadow_width(devFold, 0, 0);
     lv_obj_t *foldLabel = lv_obj_get_child(devFold, 0);
     lv_obj_align(foldLabel, LV_ALIGN_LEFT_MID, 0, 0);
     lv_obj_set_style_text_color(foldLabel, UITheme::ACCENT_SECONDARY, 0);
 
-    devBox = lv_obj_create(page);
+    devBox = lv_obj_create(lower);
     lv_obj_remove_style_all(devBox);
     lv_obj_set_pos(devBox, 0, DEV_BOX_Y);
     lv_obj_set_size(devBox, CONTENT_W, DEV_BOX_H);
@@ -819,8 +833,8 @@ void createToolsPage(lv_obj_t *page) {
     lv_obj_set_width(testFailure, CONTENT_W - 156);
     lv_label_set_long_mode(testFailure, LV_LABEL_LONG_DOT);
 
-    aboutTitle = section(page, 0, "About");
-    aboutText = label(page, 0, 0, FONT_MID, UITheme::TEXT_LIGHT, "");
+    aboutTitle = section(lower, 0, "About");
+    aboutText = label(lower, 0, 0, FONT_MID, UITheme::TEXT_LIGHT, "");
     lv_obj_set_width(aboutText, CONTENT_W);
     lv_obj_set_style_text_line_space(aboutText, 6, 0);
     showDevFold();
