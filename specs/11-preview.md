@@ -98,8 +98,8 @@ G18/G19 arc, or one the library couldn't interpret, as a straight move to its en
   the info line and the warnings under it are left of Use this job (y 296 to 352). With no
   picture the area says why: "Choose a job to see its preview.", the download or analysis
   with its bar and Cancel, the upload, the reasons of §2 with Retry, "No XY moves to draw."
-- **Canvas:** RGB565, drawn by the display's own rasteriser into the buffer (D28; from
-  `draw_test.cpp`), allocated once when the Job screen is built (313 KB).
+- **Canvas:** RGB565, drawn by the display's own rasteriser into the buffer (D28; as spike
+  S2's draw test did), allocated once when the Job screen is built (313 KB).
 - **What is drawn:** rapids 1 px grey; feeds and arcs 2 px, coloured by their end Z, from the
   top of the cutting moves' Z range (light) to its bottom (dark), in 8 blues (P4, D82); the
   cutting moves are the feeds and arcs that move in XY, so retracts at feed don't stretch the

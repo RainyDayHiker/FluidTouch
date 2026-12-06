@@ -21,10 +21,10 @@ scrolling, a probed job and a keep-Z one cut through their prompts), all good. M
 `lrt/main` and tagged `lrt-m8`.
 
 **M9 (inbox and polish) is done (2026-12-06):** merged into `lrt/main` and tagged `lrt-m9`
-(the inbox alone was tagged `lrt-m9-inbox`). The inbox is checked on the device; **settings
-backup (03 §6.1, D121) is checked in the simulator only**: Back up, look at the file, Restore,
-and Restore greyed during a job are still to be seen on the device. "Save to CNC inbox" is
-CNC-Tools' (D120), handed over. Flip with reverse cuts is taken out (D123) and described in
+(the inbox alone was tagged `lrt-m9-inbox`). The inbox and settings backup (03 §6.1, D121)
+are checked on the device. "Save to CNC inbox" is done in CNC-Tools (D120). Settings tidied
+at the end (D124): the machine picker stays; Tools is Terminal, OneDrive, Settings backup,
+Restart, a Development fold, About; the Draw test is gone. Flip with reverse cuts is taken out (D123) and described in
 [15](15-future.md) with the other unscheduled items.
 
 How M9 went: spike S5 first; the inbox is the app's
@@ -39,8 +39,7 @@ taken in the simulator with the fake controller (`docs/images/lrt/`); retake the
 screen changes.
 
 **Next:** M10 (battery gauge, [12](12-battery.md)) once Jeffrey has fitted it and run its
-hardware check (12 §6). The temporary machine picker (D57)
-goes at the end of development.
+hardware check (12 §6).
 
 **Still open (not blocking):** the display SD's write errors (errno 5 on the first download
 after boot, D86 retries it): watch whether they show up again.
@@ -369,7 +368,7 @@ Spikes: S1, S2, S3 and S4 done (S3 and S4 on 2026-11-18, results in [06](06-test
    a real cut is the open question D72 names.
    Open: the axis rates line ([11 §5](11-preview.md#5-the-info-line-and-the-time-estimate))
    on the real machine; Jeffrey sends it when he can.
-4. The temporary machine picker (D57) is to be removed at the end of development.
+4. The machine picker (D57) stays as a feature (D124).
 5. Checked on the device 2026-11-18 (Jeffrey): a Controller SD file downloads during a cut
    (FluidNC serves `/sd/` through WebDAV, which ignores `$HTTP/BlockDuringMotion`; the
    setting is On), and STOP during a jog works. Loss of WiFi is not tested and left until it

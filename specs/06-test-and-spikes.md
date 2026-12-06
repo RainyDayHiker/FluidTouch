@@ -472,6 +472,7 @@ with half circles at six depths, joined by rapids. The segment list is 24 bytes 
 in PSRAM with arcs kept as arcs; two 480 x 360 RGB565 buffers are allocated (base picture
 and progress layer).
 
+(The Draw test was removed in M9, D124; its code is in the history before `lrt-m9`'s tidy-up.)
 On the device: open Settings, press "Draw test (spike S2)", and note every line of the
 result (it is also printed on the serial console; the classic screenshot server works too).
 Then press LVGL and note its two times; that run may take a while. Zoom switches the
