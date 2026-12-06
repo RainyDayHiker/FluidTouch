@@ -1,8 +1,8 @@
-# Handoff — state as of 2026-12-04 (M8 done and merged)
+# Handoff — state as of 2026-12-06 (M9 done and merged)
 
 Sections 1 and 2 are rewritten at the end of each working session.
 
-## 0. Pick up here (2026-12-04)
+## 0. Pick up here (2026-12-06)
 
 **M7 (outline check, [14](14-outline.md), D110 to D113) is done (2026-12-03):** checked in
 the simulator (14 §7) and on the device by Jeffrey, all good. Merged into `lrt/main` and tagged
@@ -20,19 +20,25 @@ byte-identical to the editor's) and on the device by Jeffrey (10 §9: the 40 px 
 scrolling, a probed job and a keep-Z one cut through their prompts), all good. Merged into
 `lrt/main` and tagged `lrt-m8`.
 
-**M9 (inbox) started (2026-12-04) on `lrt/m9-inbox` with spike S5:** the inbox is the app's
+**M9 (inbox and polish) is done (2026-12-06):** merged into `lrt/main` and tagged `lrt-m9`
+(the inbox alone was tagged `lrt-m9-inbox`). The inbox is checked on the device; **settings
+backup (03 §6.1, D121) is checked in the simulator only**: Back up, look at the file, Restore,
+and Restore greyed during a job are still to be seen on the device. "Save to CNC inbox" is
+CNC-Tools' (D120), handed over. Flip with reverse cuts is taken out (D123) and described in
+[15](15-future.md) with the other unscheduled items.
+
+How M9 went: spike S5 first; the inbox is the app's
 own OneDrive folder (D115); S5 runs as Settings > Tools > OneDrive test, device only (D116),
 with a PC check, `specs/spikes/s5_onedrive.py`. Written and built; the test screen is checked
 in the simulator (which has no HTTPS). The app is registered; the PC check and the device
 test passed (06, S5 results): **the inbox is OneDrive directly (D118)**, with mbedTLS in PSRAM
 (D117). The inbox (05 §7, D119; the editor's side D120) is built and **checked on the device**
 (05 §7 State, 2026-12-05). The flicker, a lot during a download, some in normal use, is left for
-later (Q28 has what to try). Settings backup (03 §6.1, D121) is built and checked in the
-simulator, not on the device. Flip with reverse cuts waits for CNC-Tools' C4
-(2026-12-06, Jeffrey). The user guide is `docs/lowrider-touch.md` (D122), its pictures
-taken in the simulator with the fake controller (`docs/images/lrt/`).
+later (Q28 has what to try). The user guide is `docs/lowrider-touch.md` (D122), its pictures
+taken in the simulator with the fake controller (`docs/images/lrt/`); retake them when a
+screen changes.
 
-**After M9:** M10 (battery gauge, [12](12-battery.md)) once Jeffrey has fitted it and run its
+**Next:** M10 (battery gauge, [12](12-battery.md)) once Jeffrey has fitted it and run its
 hardware check (12 §6). The temporary machine picker (D57)
 goes at the end of development.
 

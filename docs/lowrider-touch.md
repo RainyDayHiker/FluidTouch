@@ -176,8 +176,8 @@ doesn't understand), the display lists the lines and reasons, and nothing change
 can be done with assumptions, it lists them for you to confirm once per job.
 
 Flipping turns climb cuts into conventional cuts and the other way round. The display
-asks you to confirm this every time, with **Flip only**. (A "Flip and reverse cuts" option,
-which puts the cutting direction back, will come in a later version.)
+asks you to confirm this every time, with **Flip only**. (The G-code Editor's "Flip and reverse
+cuts", which puts the cutting direction back, isn't on the display.)
 
 ### Checking the outline
 
