@@ -132,7 +132,7 @@ Answered ones move into the log above.
 | # | Question | Draft assumes |
 |---|----------|---------------|
 | Q2 | Is a one-time phone sign-in for OneDrive acceptable, repeated only if the display is unused for months? | Yes |
-| Q28 | The display flickers while a OneDrive file downloads (S5). How should the inbox avoid it: download only while nothing on screen moves, slow the download, or accept it? | Accepted for now (D119); looked at again once the inbox runs on the device |
+| Q28 | The display flickers while a OneDrive file downloads (S5). How should the inbox avoid it: download only while nothing on screen moves, slow the download, or accept it? | Accepted for now (D119). On the device (2026-12-05): a little during sign-in, a lot during a download, some in normal use (not known whether worse than M8). Left for later (2026-12-05, Jeffrey: only the download is bad). Likely cause, not measured: PSRAM traffic (TLS in PSRAM, D117) starving the panel's DMA. To try, in order: compare normal use with `lrt-m8`; pause between download chunks; a lower pixel clock (18 to about 15 MHz, upstream's driver); LVGL's draw buffers in internal RAM (tight) |
 | Q6 | Offer clean-up of old uploaded jobs on the controller's SD? | No |
 | Q16 | Move: typed values only, or nudge buttons too? | Typed |
 | Q20 | Move producing negative coordinates: block or warn? (Your jobs keep all moves positive.) | Warn |

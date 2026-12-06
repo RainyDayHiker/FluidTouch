@@ -196,10 +196,15 @@ Graph from `/_onedrive` on the simulated display SD (`src/services/onedrive_http
 files there are the app folder; `_offline`, `_expired` and `_slow` in it make every request
 fail, the refresh token be refused, or downloads slow. The code is "entered" on the third poll.
 
-### State (2026-12-04)
+### State (2026-12-05)
 
-Built on `lrt/m9-inbox`; the firmware builds; **not run on the device yet**, and the device
-build needs the client ID. Checked in the simulator with the fake:
+**Checked on the device** (2026-12-05, Jeffrey, client ID built in): sign-in from the card, the
+list and its ages, a file chosen (download, preview, Use this job), the kept sign-in after a
+restart, delete (into OneDrive's recycle bin), Sign out in Settings: all worked. The display
+flickers a little during sign-in and a lot during a download; some flicker in normal use too,
+not known whether worse than before. Left for later (Q28 has what to try).
+
+Before that, checked in the simulator with the fake:
 
 - Signed out: the text and Sign in; the code panel (address, code, QR code) with Cancel; Cancel
   back to Sign in with no message; after the code, the list.

@@ -25,10 +25,9 @@ own OneDrive folder (D115); S5 runs as Settings > Tools > OneDrive test, device 
 with a PC check, `specs/spikes/s5_onedrive.py`. Written and built; the test screen is checked
 in the simulator (which has no HTTPS). The app is registered; the PC check and the device
 test passed (06, S5 results): **the inbox is OneDrive directly (D118)**, with mbedTLS in PSRAM
-(D117). Open: the display flickers during a download (Q28). The inbox (05 §7, D119; the
-editor's side D120) is built and checked in the simulator with a fake OneDrive (05 §7 State);
-**not on the device yet**; the app's client ID is now built in, so the next step is the device
-test (05 §7). Then
+(D117). The inbox (05 §7, D119; the editor's side D120) is built and **checked on the device**
+(05 §7 State, 2026-12-05). The flicker, a lot during a download, some in normal use, is left for
+later (Q28 has what to try). Then
 the rest of M9 in 08.
 
 **After M9:** M10 (battery gauge, [12](12-battery.md)) once Jeffrey has fitted it and run its
