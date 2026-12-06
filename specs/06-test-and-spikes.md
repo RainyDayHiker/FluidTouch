@@ -58,7 +58,7 @@ table. S5 has not been run; it is deferred until its answer is needed, before M9
 | S2 | How much PSRAM is free, and how fast is drawing? | Settings > "Draw test (spike S2)" in the M1 build; see below | Memory budgets in [02 §6](02-architecture.md#6-memory); whether the progress layer can be redrawn or must be incremental |
 | S3 | How does `SD:` percent relate to the line being cut? | Run `specs/spikes/s3_air_cut.gcode` (an air cut, D63) with the position log on; see the S3 procedure below. Compare offline with positions computed from the file | How the Run preview maps progress; whether to snap to the nearest segment to the tool |
 | S4 | Is HTTP upload to FluidNC reliable for multi-MB files? | Upload a 5 MB and a 9.5 MB file from the display SD with Job > Use this job (UploadManager); note time and failures. `UploadManager` refuses files over 10 MB and is left so (D63); larger files are not tested. See the S4 result below | G8's 32 MB figure; whether a size confirm (S6) is enough |
-| S5 | Is OneDrive sign-in and download practical on the ESP32-S3? | A throwaway sketch doing device sign-in, listing one folder, downloading the reference job; note memory use and time. **The sketch has not been written**; it also needs an app registration with Microsoft (a client ID) before it can sign in | Inbox option B |
+| S5 | Is OneDrive sign-in and download practical on the ESP32-S3? | Settings > Tools > "OneDrive test" (D116): device sign-in, listing the app folder, downloading the largest file in it (the reference job); notes memory and time. Needs an app registration with Microsoft (a client ID). See the S5 procedure below | Inbox option B |
 
 ### S1 result (2026-11-16, Jeffrey, browser on the PC)
 
@@ -248,6 +248,110 @@ Uploaded from the display SD with Job > Use this job:
 No errors. `UploadManager` refuses files over 10 MB, and that stays (D66): larger files
 go to the controller's SD another way. The number of runs per file, and the distance to the
 router, were not noted.
+
+### S5 procedure
+
+**1. Register the app (once, Jeffrey, in a browser).** At <https://entra.microsoft.com>,
+signed in with the Microsoft account that owns the OneDrive:
+
+1. Applications > App registrations > New registration.
+   - Name: `LowRider Touch`. OneDrive names the inbox folder after it:
+     `OneDrive\Apps\LowRider Touch`.
+   - Supported account types: **Personal Microsoft accounts only**.
+   - Redirect URI: none. Register.
+2. Copy the **Application (client) ID** from the Overview. It is not a secret (a public
+   client has none).
+3. Authentication > Advanced settings > **Allow public client flows: Yes**. Save.
+4. API permissions > Add a permission > Microsoft Graph > Delegated permissions:
+   **Files.ReadWrite.AppFolder** and **offline_access**. Remove `User.Read` if you like. No admin
+   consent is needed.
+
+If the portal says a directory (tenant) is needed first, a free Azure account creates one;
+app registrations cost nothing. Not tried: whether a personal account can register an app
+without one.
+
+**2. Check from the PC.** `python specs/spikes/s5_onedrive.py <client id>` signs in (it
+prints a code to enter at the address shown), lists the app folder, refreshes the token once
+and downloads the largest file to the current folder, with times and sizes. The first
+sign-in creates `OneDrive\Apps\LowRider Touch`. Copy the reference job
+(`Spoilboard_DogHoles.gcode`) into it and run the script again. Nothing is stored on the PC.
+
+**3. On the device.** Put the client ID, on one line, in `/lrt/s5-client-id.txt` on the
+display SD. Settings > Tools > OneDrive test > Start: the first time, the display shows a
+code and a QR code of the address; enter the code on a phone. Then it lists the folder and
+downloads the largest file to `/lrt/s5-download.gcode`. A second Start uses the kept refresh
+token, with no code. "Forget sign-in" clears it. The results, on screen and in
+`/lrt/s5-result.txt`: the time of each step, the bytes received, the download rate, free
+internal RAM and its largest block before, during (lowest) and after, free PSRAM. Try it
+once with a job chosen (the preview's buffers taken) and once while the machine is
+connected.
+
+S5 passes if sign-in, list and download work, the refresh token is accepted again after a
+restart, and internal RAM stays well clear of zero with the preview loaded.
+
+### S5 result, PC side (2026-12-04, Jeffrey)
+
+The app is registered (`LowRider Touch`, personal accounts) and `s5_onedrive.py` ran through:
+
+| Step | Reply | Time |
+|------|-------|------|
+| Device code | 1,303 bytes; code entered at `https://www.microsoft.com/link` | 0.83 s |
+| Token | 1,993 bytes: access token 1,464 characters (valid 3,599 s), refresh token 393 characters, scope `Files.ReadWrite.AppFolder` | |
+| Refresh | 1,993 bytes, the same sizes | 0.57 s |
+| List of the app folder | 2,927 bytes for one file | 1.53 s |
+| Download of `Spoilboard_DogHoles.gcode` (789,130 bytes, the size in the list) | from `my.microsoftpersonalcontent.com`, a 1,265-character URL with no token | 0.42 s |
+
+What this means for the display: every reply except the file is under 3 KB, the
+`Authorization` header (about 1.5 KB) fits the 4 KB send buffer, and the refresh token fits
+NVS easily. The device's own figures (memory, TLS, download rate) are still to come.
+
+### S5 on the device, first run (2026-12-04, Jeffrey)
+
+Machine connected, WiFi fine: both hosts resolved in about 30 ms. Internal RAM before the test
+54 KB free, largest block 37 KB; PSRAM 1,561 KB. The first connection failed in
+`mbedtls_ssl_setup` with -0x7F00 (allocation failed), at 44 KB free and a 31 KB largest block:
+a TLS connection's buffers (about 20 KB in, up to 16 KB out, and the context) don't fit in
+internal RAM. Fixed by putting mbedTLS's allocations in PSRAM (D117); run again.
+
+### S5 result on the device (2026-12-04, Jeffrey)
+
+**S5 passes.** With mbedTLS in PSRAM (D117): the sign-in with a code on the phone worked, the
+app folder was listed and the reference job downloaded; after a restart the kept refresh token
+signed in again without a code. Internal RAM stayed stable through the test. The display
+flickered while the file downloaded (accepted for the spike): most likely the panel's
+refresh starved of PSRAM bandwidth by the TLS buffers and the copy to the SD, both in PSRAM.
+The inbox has to deal with it (Q28). The spike's code (Settings > Tools > OneDrive test) was
+removed when the inbox was built (D116); it is in the history at `af85bc1`.
+
+From `/lrt/s5-result.txt` (machine connected; both runs 10 to 15 s after boot):
+
+| Step | First run (code) | After a restart (kept token) |
+|------|------------------|------------------------------|
+| DNS, both hosts | 25 + 15 ms | 22 + 17 ms |
+| Device code | 1,536 ms (1,533 to connect), 1,303 B | — |
+| Waiting for the code on the phone | 121 s, 18 polls of 1,746 ms each | — |
+| Refresh token | — | 2,208 ms (2,205 to connect), 1,993 B |
+| List | 1,604 ms (1,600 to connect), 2,927 B | 2,044 ms (2,040 to connect) |
+| Download, 789,130 B | 4.3 s, 175 KB/s (1,403 ms to connect) | 4.7 s, 161 KB/s (1,414 ms to connect) |
+| Total | 129 s | 9 s |
+
+Internal RAM: 54 KB free (largest block 37 KB) before; lowest 34 KB free, largest block 24 KB,
+during the download; back to 54 KB after (the largest block 31 KB after the second run). PSRAM
+1,561 KB before, 6 to 9 KB less after.
+
+What it means for the inbox:
+
+- **Each request costs 1.4 to 2.2 s of TLS handshake** (mbedTLS from PSRAM, a new connection
+  every time); the replies themselves take milliseconds. Keeping the connection to Graph open
+  between the list and the next request would save most of it; a refresh, a list and a
+  download from cold take about 9 s for the reference job.
+- **Download about 165 KB/s** to the display SD: 5 s for the reference job, about a minute for
+  10 MB. Slightly faster than an upload to FluidNC (S4, 125 to 146 KB/s).
+- **Internal RAM still dips by 20 KB during the download** with TLS in PSRAM (WiFi's and the
+  SD's own buffers, presumably). 34 KB lowest is enough, but leaves little room for more
+  internal-RAM users while a download runs.
+- Tokens: the access token lasts an hour, so the inbox refreshes it when it is older than that,
+  not before every request.
 
 ## Device test suite runs
 

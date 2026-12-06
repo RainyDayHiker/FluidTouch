@@ -12,6 +12,7 @@
 #include "services/job_service.h"
 #include "services/position_log.h"
 #include "services/machine_service.h"
+#include "services/onedrive_service.h"
 #include "services/settings_service.h"
 #include "services/terminal_service.h"
 #include "ui/ui_theme.h"
@@ -596,6 +597,23 @@ void onRestart(lv_event_t *) {
 
 void onDrawTest(lv_event_t *) { DrawTest::open(screenParent); }
 
+// OneDrive (05 §7): signed in or not, and Sign out; the sign-in itself is on Job's OneDrive card
+lv_obj_t *driveStatus;
+lv_obj_t *driveSignOut;
+
+void onDriveSignOut(lv_event_t *) {
+    OneDriveService::signOut();
+    Frame::notice("Signed out of OneDrive.");
+}
+
+void showDrive() {
+    OneDriveService::Auth a = OneDriveService::auth();
+    setText(driveStatus, a == OneDriveService::SIGNED_IN    ? "Signed in: files from OneDrive\\Apps\\LowRider Touch."
+                         : a == OneDriveService::SIGNING_IN ? "Signing in, on Job's OneDrive card."
+                                                            : "Not signed in. Sign in on Job's OneDrive card.");
+    setEnabled(driveSignOut, a == OneDriveService::SIGNED_IN && !OneDriveService::busy());
+}
+
 // The terminal (D105): a line typed here goes to FluidNC as it is; its replies below
 char termCommand[TerminalService::COMMAND_LEN + 1] = "";
 lv_obj_t *termSend;
@@ -647,23 +665,29 @@ void createToolsPage(lv_obj_t *page) {
     lv_obj_set_width(testFailure, CONTENT_W - 156);
     lv_label_set_long_mode(testFailure, LV_LABEL_LONG_DOT);
 
-    section(page, 280, "Terminal");
-    Field &cmd = addField(page, 0, 310, CONTENT_W - 152, 52, "Command for FluidNC", nullptr);
+    section(page, 280, "OneDrive");
+    driveStatus = label(page, 0, 326, FONT_SMALL, UITheme::TEXT_MEDIUM, "");
+    lv_obj_set_width(driveStatus, CONTENT_W - 156);
+    lv_label_set_long_mode(driveStatus, LV_LABEL_LONG_WRAP);
+    driveSignOut = button(page, CONTENT_W - 140, 310, 140, 52, "Sign out", FONT_MID, onDriveSignOut);
+
+    section(page, 382, "Terminal");
+    Field &cmd = addField(page, 0, 412, CONTENT_W - 152, 52, "Command for FluidNC", nullptr);
     cmd.kind = Field::TEXT;
     cmd.text = termCommand;
     cmd.maxLen = TerminalService::COMMAND_LEN;
     cmd.empty = "Tap to type a command";
     showField(cmd);
-    termSend = button(page, CONTENT_W - 140, 310, 140, 52, "Send", FONT_MID, onTermSend);
+    termSend = button(page, CONTENT_W - 140, 412, 140, 52, "Send", FONT_MID, onTermSend);
     for (int i = 0; i < TerminalService::LINES; i++) {
-        termLines[i] = label(page, 0, 372 + i * 20, FONT_SMALL, UITheme::TEXT_LIGHT, "");
+        termLines[i] = label(page, 0, 474 + i * 20, FONT_SMALL, UITheme::TEXT_LIGHT, "");
         lv_obj_set_width(termLines[i], CONTENT_W);
         lv_label_set_long_mode(termLines[i], LV_LABEL_LONG_DOT);
     }
     termShownGen = TerminalService::generation() - 1;
 
-    section(page, 504, "About");
-    aboutText = label(page, 0, 534, FONT_MID, UITheme::TEXT_LIGHT, "");
+    section(page, 606, "About");
+    aboutText = label(page, 0, 636, FONT_MID, UITheme::TEXT_LIGHT, "");
     lv_obj_set_width(aboutText, CONTENT_W);
     lv_obj_set_style_text_line_space(aboutText, 6, 0);
 }
@@ -800,6 +824,7 @@ void showPage(int page) {
         showAbout();
         showPosLog();
         showTests();
+        showDrive();
         showTerminal();
         aboutAtMs = millis();
     }
@@ -873,5 +898,6 @@ void SettingsScreen::update() {
         showAbout();
         showPosLog();
         showTests();
+        showDrive();
     }
 }

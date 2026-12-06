@@ -20,8 +20,18 @@ byte-identical to the editor's) and on the device by Jeffrey (10 §9: the 40 px 
 scrolling, a probed job and a keep-Z one cut through their prompts), all good. Merged into
 `lrt/main` and tagged `lrt-m8`.
 
-**Next:** M10 (battery gauge, [12](12-battery.md)) once Jeffrey has fitted it and run its
-hardware check (12 §6); M9 (inbox, starting with spike S5). The temporary machine picker (D57)
+**M9 (inbox) started (2026-12-04) on `lrt/m9-inbox` with spike S5:** the inbox is the app's
+own OneDrive folder (D115); S5 runs as Settings > Tools > OneDrive test, device only (D116),
+with a PC check, `specs/spikes/s5_onedrive.py`. Written and built; the test screen is checked
+in the simulator (which has no HTTPS). The app is registered; the PC check and the device
+test passed (06, S5 results): **the inbox is OneDrive directly (D118)**, with mbedTLS in PSRAM
+(D117). The inbox (05 §7, D119; the editor's side D120) is built and **checked on the device**
+(05 §7 State, 2026-12-05). The flicker, a lot during a download, some in normal use, is left for
+later (Q28 has what to try). Then
+the rest of M9 in 08.
+
+**After M9:** M10 (battery gauge, [12](12-battery.md)) once Jeffrey has fitted it and run its
+hardware check (12 §6). The temporary machine picker (D57)
 goes at the end of development.
 
 **Still open (not blocking):** the display SD's write errors (errno 5 on the first download
