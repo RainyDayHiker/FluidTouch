@@ -78,7 +78,8 @@ connection changed.
 | RunFollow, RunPreview | Run following the tool (11 §6, §7; the plan at the matched move in `run_plan.*`, plain C++ shared with the host tests); the offer of the running job's preview when Run has none (D72, D94) | follow, time left, message; check the size, use the copy, download |
 | Generators | The list of generators and their common interface: texts, fields, messages, plan, write ([10 §7](10-new-jobs.md#7-services)) | list, form data, messages, plan, write |
 | MacroService | Macro slots | list, run, edit |
-| SettingsService | Persistent settings, export/import | get/set, backup to display SD |
+| SettingsService | Persistent settings | get/set |
+| SettingsBackup | `/lrt/settings.json` on the display SD ([03 §6.1](03-screens.md#61-settings-backup-m9-d121)) | describe, back up, restore |
 | BatteryService | The MAX17048 fuel gauge on `I2C-OUT` ([12](12-battery.md), D95); main loop only, as the bus is shared with touch and the backlight | present, percent, volts, rate, charging |
 
 ### Connection (MachineService)

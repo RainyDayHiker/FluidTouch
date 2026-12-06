@@ -119,7 +119,8 @@ another file is chosen (CNC-Tools 05 §4, its D46; kept through Undo).
 Titled "Flip horizontally: please confirm", under "Flipping changes how the bit meets the
 material:", W-FLIP's reason (climb and conventional cuts swap) with **Cancel** and **Flip only**; other
 warnings in the same report are listed under it and confirmed with it. "Flip and reverse cuts",
-the editor's recommended choice, is offered once CNC-Tools ports it (its C4, D70). Asked on
+the editor's recommended choice, needs CNC-Tools' C4 port and is potential future work (D70,
+D123, [15 §1](15-future.md#1-flip-and-reverse-cuts-taken-out-of-m9-d123)). Asked on
 every flip, as in the editor.
 
 ## 4. Steps, Undo and the name (D108)
