@@ -29,7 +29,8 @@ test passed (06, S5 results): **the inbox is OneDrive directly (D118)**, with mb
 (05 §7 State, 2026-12-05). The flicker, a lot during a download, some in normal use, is left for
 later (Q28 has what to try). Settings backup (03 §6.1, D121) is built and checked in the
 simulator, not on the device. Flip with reverse cuts waits for CNC-Tools' C4
-(2026-12-06, Jeffrey). Next: the user guide (D122).
+(2026-12-06, Jeffrey). The user guide is `docs/lowrider-touch.md` (D122), its pictures
+taken in the simulator with the fake controller (`docs/images/lrt/`).
 
 **After M9:** M10 (battery gauge, [12](12-battery.md)) once Jeffrey has fitted it and run its
 hardware check (12 §6). The temporary machine picker (D57)
