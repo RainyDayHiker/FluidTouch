@@ -27,7 +27,8 @@ in the simulator (which has no HTTPS). The app is registered; the PC check and t
 test passed (06, S5 results): **the inbox is OneDrive directly (D118)**, with mbedTLS in PSRAM
 (D117). Open: the display flickers during a download (Q28). The inbox (05 §7, D119; the
 editor's side D120) is built and checked in the simulator with a fake OneDrive (05 §7 State);
-**not on the device yet**: the build needs the app's client ID (`LRT_ONEDRIVE_CLIENT_ID`). Then
+**not on the device yet**; the app's client ID is now built in, so the next step is the device
+test (05 §7). Then
 the rest of M9 in 08.
 
 **After M9:** M10 (battery gauge, [12](12-battery.md)) once Jeffrey has fitted it and run its

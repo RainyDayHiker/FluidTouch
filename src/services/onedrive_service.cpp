@@ -22,7 +22,7 @@
 #define LRT_ONEDRIVE_CLIENT_ID "sim"  // the simulator's fake doesn't look at it
 #endif
 #ifndef LRT_ONEDRIVE_CLIENT_ID
-#define LRT_ONEDRIVE_CLIENT_ID ""
+#define LRT_ONEDRIVE_CLIENT_ID "4ff673b5-9b02-4976-98ee-cbf36ede56db"  // "LowRider Touch", personal accounts
 #endif
 
 const char *const OneDriveService::SOURCE = "OneDrive";

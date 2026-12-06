@@ -188,7 +188,8 @@ as a new job does (10 §5). The access token lives in PSRAM only; the refresh to
 (`lrt-onedrive`), written from the main loop. The file's download address comes from a
 `GET /me/drive/items/<id>` just before the download (the list keeps only the ids). The age
 counts from the list reply's `Date` header. The app registration's client ID is built in
-(`LRT_ONEDRIVE_CLIENT_ID`); without it the card says so.
+(`LRT_ONEDRIVE_CLIENT_ID` in `onedrive_service.cpp`, the "LowRider Touch" registration;
+a public client's ID is not a secret); without one the card says so.
 
 **In the simulator** (no HTTPS) `OneDriveHttp` is a fake that answers like Microsoft and
 Graph from `/_onedrive` on the simulated display SD (`src/services/onedrive_http_sim.cpp`):
