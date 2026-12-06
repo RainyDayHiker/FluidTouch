@@ -1,7 +1,7 @@
 {
   "name": "gcode-core",
-  "version": "0.7.0-build.116",
-  "source": "a98a8997d08d363da0c598a737072cf704143181",
+  "version": "0.8.0-build.122",
+  "source": "7c651d6a0e6bd322b0e11bd8cf84689d44dcd8dc",
   "phase": "C3",
   "features": [
     "read",
