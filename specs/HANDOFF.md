@@ -24,7 +24,8 @@ scrolling, a probed job and a keep-Z one cut through their prompts), all good. M
 (the inbox alone was tagged `lrt-m9-inbox`). The inbox and settings backup (03 §6.1, D121)
 are checked on the device. "Save to CNC inbox" is done in CNC-Tools (D120). Settings tidied
 at the end (D124): the machine picker stays; Tools is Terminal, OneDrive, Settings backup,
-Restart, a Development fold, About; the Draw test is gone. Flip with reverse cuts is taken out (D123) and described in
+Restart, a Development fold, About; the Draw test is gone. The status bar leaves out FluidNC's auto report
+interval reply (D125). All checked on the device (Jeffrey, 2026-12-06); tagged `lrt-m9.1`. Flip with reverse cuts is taken out (D123) and described in
 [15](15-future.md) with the other unscheduled items.
 
 How M9 went: spike S5 first; the inbox is the app's
