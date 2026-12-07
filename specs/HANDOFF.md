@@ -310,6 +310,10 @@ Spikes: S1, S2, S3 and S4 done (S3 and S4 on 2026-11-18, results in [06](06-test
    here uses the surfacing API yet. Spec 10 is updated for it (D107, 2026-11-28): the nine
    fields, the probe checkbox (not kept, greys Probe X/Y when off), the set-up text per state,
    the `.gcode`/`-keepz.gcode` names, and the advanced group as a fold closed at first.
+   **Library version in use: 0.8.0-build.122** (2026-12-06, branch `lrt/gcode-080`): a
+   release for the editor's CNC Inbox and Settings (CNC-Tools D76); the library and the
+   device runner are unchanged apart from the version (only `version.h`, `library.json` and
+   the manifests differ). Builds for the simulator and the device; the suite was not rerun.
    **New jobs (M8, spec 10, D78)**, designed 2026-11-21: generators, starting with New
    Surfacing Job (CNC-Tools 15 §20, revision 15 reviewed; library 0.4.0 integrated, above). CNC-Tools
    answered `specs/outgoing/cnc-tools-generators.md` in spec 15 revision 16 (the form's texts
