@@ -207,9 +207,16 @@ PACK_HOT void SegmentList::add(const gcode::Segment &s, const gcode::LineState &
         cx = s.cx * unit;
         cy = s.cy * unit;
         r = hypot(x0 - cx, y0 - cy);
-        closed = fabs(st.arc.geometry.sweep) > 2 * kPi - 1e-9;
+        const double sweep = st.arc.geometry.sweep;
+        closed = fabs(sweep) > 2 * kPi - 1e-9;
         double dx = x1 - x0, dy = y1 - y0, d = hypot(dx, dy);
-        if (d > 0) {
+        // How far the arc bows out from its chord: r (1 - cos(sweep / 2)), written so a tiny
+        // sweep keeps its precision. Nearly flat: a straight move (D126)
+        double sq = sin(sweep / 4);
+        if (!closed && d > 0 && fabs(sweep) < kPi && 2 * r * sq * sq < FLAT_ARC_MM) {
+            arc = false;
+            kind = FEED;
+        } else if (d > 0) {
             h = ((cx - (x0 + x1) * 0.5) * -dy + (cy - (y0 + y1) * 0.5) * dx) / d;
         } else {
             closed = true;

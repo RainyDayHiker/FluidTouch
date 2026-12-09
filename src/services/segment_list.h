@@ -32,6 +32,11 @@ public:
 
     static const uint32_t CHECKPOINT_EVERY = 256;
     static const size_t RECORD_BYTES = 8;
+    // An arc of under half a turn that bows out from its chord by less than this (half the
+    // starting step) is stored as a straight move (spec 11 §3, D126): CAM writes near-straight
+    // arcs with centres kilometres away, whose distance from the chord would otherwise force the
+    // step up for the whole job
+    static constexpr double FLAT_ARC_MM = 0.005;
 
     // One move, decoded
     struct Move {
