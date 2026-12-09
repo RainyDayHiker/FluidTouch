@@ -64,7 +64,10 @@ changes of D84:
 An arc stored by its radius (D30) puts a half circle's centre off by up to √(2·r·step): 0.3 mm
 for a 5 mm radius at 0.01 mm. The centre's distance from the chord is exact for a half circle,
 and fits the same 16 bits (D84). An arc smaller than a step is stored as a straight move; a
-G18/G19 arc, or one the library couldn't interpret, as a straight move to its end.
+G18/G19 arc, or one the library couldn't interpret, as a straight move to its end. So is an
+arc of under half a turn that bows out from its chord by less than 0.005 mm, half the
+starting step (D126): CAM writes near-straight arcs with centres kilometres away, whose
+distance from the chord would otherwise double the step for the whole job.
 
 - **XY step:** starts at 0.01 mm, so ±327 mm. A value that doesn't fit doubles the step and
   repacks the records so far (a pass over the list, a few times at most per job). The final
@@ -328,6 +331,12 @@ at a doubled step runs on the worker task too.
   its line, and a report with that `Ln:` and a position far off finds that very move; an N
   no move has keeps the match. The reference job with an N on every line: all 13,301 moves
   found by `Ln:` (by position 45.9% on the very move). 122 files, 0 failures (2026-11-23).
+  Nearly flat arcs (D126): a library arc stored straight passes when it bows out from its
+  chord by under 0.005 mm; how many is printed ("flat arcs"). The device data of 0.8.0-build.122:
+  122 files, 0 failures, the same results as before but one fuzz case with kilometre steps (a
+  record fewer). The clock hands that showed the problem (`CNC_HourHand`, `CNC_MinuteHand`):
+  step 0.01 mm (was 20.48 and 40.96 mm), estimate 569 and 710 s (was 4,652,208 and 2,126,988 s)
+  (2026-12-08).
 - **A real cut replayed:** `tools/host_tests/replay.sh <file> [position log] [x,y,z rates]`
   prints the estimate per `(MSG ...)` part of the file and, with a position log from the
   device (Settings > Tools), the time left the display would show every 3 minutes of running

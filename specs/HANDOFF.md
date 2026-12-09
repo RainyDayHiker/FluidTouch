@@ -4,6 +4,14 @@ Sections 1 and 2 are rewritten at the end of each working session.
 
 ## 0. Pick up here (2026-12-06)
 
+**Nearly flat arcs (D126, 2026-12-08, branch `lrt/m9-flat-arcs`):** FreeCAD's clock hands
+have near-straight arcs with centres hundreds of km away, which pushed the segment list's step
+to 20 to 41 mm (garbled preview) and turned those arcs into km-sized full circles (estimates of
+weeks). They are now stored as straight moves (11 §3). Checked with the host test and in the
+simulator (both hands previewed correctly, ~14 and ~17 min); **not yet seen on the device.**
+The post-processor change (G1 for such moves) is written up for `lowrider_post`, outside this
+repo.
+
 **M7 (outline check, [14](14-outline.md), D110 to D113) is done (2026-12-03):** checked in
 the simulator (14 §7) and on the device by Jeffrey, all good. Merged into `lrt/main` and tagged
 `lrt-m7`. Found and fixed on the way: an upload's Cancel after the last byte left Run outline

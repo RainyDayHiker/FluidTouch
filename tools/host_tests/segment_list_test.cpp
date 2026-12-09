@@ -204,6 +204,7 @@ void check(const char *name, const std::string &text, size_t listBytes, bool qui
 
     int before = failures;
     double worstXY = 0, worstZ = 0, worstArc = 0, worstSweep = 0;
+    unsigned flatArcs = 0;  // library arcs stored straight because nearly flat (D126)
     SegmentList::Reader r(list);
     SegmentList::Move m;
     uint32_t i = 0;
@@ -248,9 +249,13 @@ void check(const char *name, const std::string &text, size_t listBytes, bool qui
             worstSweep = fmax(worstSweep, ds);
             if (ds > 0.2 && r0 > 20 * list.xyStep()) fail(name, "arc sweep", i, m.sweep, e.sweep);
         } else if (libArc && m.kind == SegmentList::FEED) {
-            // Too small for a step, or not placeable: drawn straight. Only for tiny arcs
+            // Too small for a step, not placeable, or nearly flat (D126): drawn straight. Only for
+            // tiny arcs, or ones that bow out from the chord by under FLAT_ARC_MM
             double r0 = hypot(g.x0 - g.cx, g.y0 - g.cy) * e.unit;
-            if (r0 > 2 * list.xyStep()) fail(name, "arc stored straight", i, r0, list.xyStep());
+            double sq = sin(e.sweep / 4), bow = 2 * r0 * sq * sq;
+            bool flat = fabs(e.sweep) < 3.141592653589793 && bow < SegmentList::FLAT_ARC_MM;
+            if (flat) flatArcs++;
+            if (r0 > 2 * list.xyStep() && !flat) fail(name, "arc stored straight", i, r0, list.xyStep());
         }
     }
     if (!list.truncated() && i != tee.exact.size()) fail(name, "move count", i, i, (double)tee.exact.size());
@@ -321,11 +326,13 @@ void check(const char *name, const std::string &text, size_t listBytes, bool qui
     SegmentList::Estimate est = list.estimate(rates);
     checkNotes(name, notes);
     char timing[160] = "";
+    char flat[32] = "";
+    if (flatArcs) snprintf(flat, sizeof(flat), "  flat arcs %u", flatArcs);
     if (!list.truncated() && est.seconds >= 60) timeModel(name, list, moves, est, rates, timing, sizeof(timing));
     if (!quiet || failures != before) {
-        printf("%-48s %6u moves %6u records %s step %.2f/%.1f mm  err xy %.3f z %.3f arc %.3f mm  est %.0f s%s%s  follow %.1f%%%s  msgs %u%s\n",
+        printf("%-48s %6u moves %6u records %s step %.2f/%.1f mm  err xy %.3f z %.3f arc %.3f mm  est %.0f s%s%s%s  follow %.1f%%%s  msgs %u%s\n",
                name, list.moves(), list.records(), list.truncated() ? "TRUNCATED" : "", list.xyStep(), list.zStep(),
-               worstXY, worstZ, worstArc, est.seconds, est.incomplete ? "+" : "", list.nUsable() ? "  N" : "", follow,
+               worstXY, worstZ, worstArc, est.seconds, est.incomplete ? "+" : "", list.nUsable() ? "  N" : "", flat, follow,
                byLn, notes.messages(), timing);
     }
 }
